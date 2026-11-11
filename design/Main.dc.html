@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ninho — rotina e controle de tempo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;family=Pixelify+Sans:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#161824}
+a{color:#cdbff5}a:hover{color:#e4dcff}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit}
+:focus-visible{outline:2px solid #d8cdfa;outline-offset:2px}
+.hv{transition:transform .25s ease,filter .25s ease,background-color .25s ease,border-color .25s ease}
+.hv:hover{filter:brightness(1.12);transform:translateY(-2px)}
+.fade{animation:fade .45s ease both}
+.pulse{animation:breathe 2.4s ease-in-out infinite}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes breathe{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.fade,.pulse{animation:none}.hv{transition:none}.hv:hover{transform:none}}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #161824; color: #e8e6f0; font-family: Nunito, system-ui, sans-serif; font-size: 16px; line-height: 1.45">
+
+
+<sc-if value="{{hasForm}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 20; background: rgba(10,11,20,.72); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box">
+<div class="fade" role="dialog" aria-modal="true" aria-label="{{form.title}}" style="width: 100%; max-width: 480px; max-height: 92vh; overflow: auto; box-sizing: border-box; background: #212435; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 24px 60px rgba(4,5,12,.6)">
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 20px; background: {{form.tint}}; display: flex; align-items: center; justify-content: center; font-size: 34px; flex: none">{{form.emoji}}</span>
+<h2 style="margin: 0; font-size: 22px; font-weight: 800">{{form.title}}</h2>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="actName" style="font-size: 13px; font-weight: 700; color: #a9a7bd">Nome</label>
+<input id="actName" value="{{form.name}}" onChange="{{form.onName}}" placeholder="Ex.: Leitura" autocomplete="off" style="min-height: 46px; box-sizing: border-box; width: 100%; border-radius: 14px; border: 1px solid {{form.nameBd}}; background: #171926; color: #e8e6f0; padding: 10px 14px">
+<sc-if value="{{form.err}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 13px; color: #f0b5a8">Dê um nome para a atividade.</span></sc-if>
+</div>
+<div role="group" aria-label="Emoji" style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Emoji</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px">
+<sc-for list="{{form.emojis}}" as="e" hint-placeholder-count="12">
+<button onClick="{{e.pick}}" aria-label="{{e.aria}}" aria-pressed="{{e.on}}" style="height: 44px; border-radius: 12px; border: 2px solid {{e.bd}}; background: #1a1c2a; font-size: 22px; padding: 0">{{e.ch}}</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<label for="actEmoji" style="font-size: 13px; color: #a9a7bd">ou digite o seu:</label>
+<input id="actEmoji" value="{{form.emoji}}" onChange="{{form.onEmoji}}" autocomplete="off" style="width: 72px; min-height: 44px; box-sizing: border-box; text-align: center; font-size: 22px; border-radius: 12px; border: 1px solid #3a3f5a; background: #171926; color: #e8e6f0; padding: 4px">
+</div>
+</div>
+<div role="group" aria-label="Cor" style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Cor</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{form.colors}}" as="c" hint-placeholder-count="10">
+<button onClick="{{c.pick}}" aria-label="{{c.aria}}" aria-pressed="{{c.on}}" style="width: 44px; height: 44px; border-radius: 50%; border: 3px solid {{c.bd}}; background: {{c.c}}; background-clip: padding-box; padding: 0"></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end">
+<sc-if value="{{form.isEdit}}" hint-placeholder-val="{{ false }}">
+<button class="hv" onClick="{{form.remove}}" style="min-height: 46px; margin-right: auto; border: 0; background: transparent; color: #f0b5a8; font-weight: 700; padding: 8px 6px">Excluir</button>
+</sc-if>
+<button class="hv" onClick="{{form.cancel}}" style="min-height: 46px; border: 1px solid #454a68; background: transparent; border-radius: 14px; padding: 8px 18px; font-weight: 700">Cancelar</button>
+<button class="hv" onClick="{{form.save}}" style="min-height: 46px; border: 0; border-radius: 14px; background: {{accent}}; color: #1b1a2a; padding: 8px 22px; font-weight: 800">Salvar</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasConfirm}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 30; background: rgba(10,11,20,.72); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box">
+<div class="fade" role="alertdialog" aria-modal="true" aria-label="{{confirm.title}}" style="width: 100%; max-width: 420px; box-sizing: border-box; background: #212435; border-radius: 26px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(4,5,12,.6)">
+<h2 style="margin: 0; font-size: 20px; font-weight: 800">{{confirm.title}}</h2>
+<p style="margin: 0; color: #c3c1d4">{{confirm.body}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end">
+<button class="hv" onClick="{{confirm.no}}" style="min-height: 46px; border: 1px solid #454a68; background: transparent; border-radius: 14px; padding: 8px 18px; font-weight: 700">{{confirm.noLabel}}</button>
+<button class="hv" onClick="{{confirm.yes}}" style="min-height: 46px; border: 0; border-radius: 14px; background: {{accent}}; color: #1b1a2a; padding: 8px 20px; font-weight: 800">{{confirm.yesLabel}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div class="fade" role="status" style="position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; max-width: calc(100% - 32px); box-sizing: border-box; background: #2c3048; border: 1px solid #454a68; color: #f1eefb; border-radius: 16px; padding: 12px 20px; font-weight: 700; box-shadow: 0 14px 36px rgba(4,5,12,.5); text-align: center">{{toast}}</div>
+</sc-if>
+<div style="max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<sc-if value="{{showApp}}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Navegação principal" style="flex: 1 1 220px; box-sizing: border-box; background: #1c1f2d; border-radius: 26px; padding: 20px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 10px 30px rgba(8,9,18,.35)">
+<div style="display: flex; align-items: center; gap: 12px">
+<div aria-hidden="true" style="position: relative; width: 48px; height: 48px; overflow: hidden; border-radius: 14px; background: {{av.bg}}; flex: none">
+<div style="position: absolute; left: -3px; top: -3px; width: 3px; height: 3px; box-shadow: {{av.s3}}"></div>
+</div>
+<div style="min-width: 0">
+<div style="font-family: 'Pixelify Sans', Nunito, sans-serif; font-size: 20px; color: #cdbff5; letter-spacing: .5px">ninho</div>
+<div style="font-size: 13px; color: #a9a7bd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{journeyShort}}</div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="hv" onClick="{{goHome}}" aria-current="{{nav.home.cur}}" style="flex: 1 1 100px; min-height: 46px; border: 0; border-radius: 14px; padding: 10px 14px; background: {{nav.home.bg}}; color: {{nav.home.fg}}; display: flex; align-items: center; gap: 10px; font-weight: 700">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>
+Início</button>
+<button class="hv" onClick="{{goReports}}" aria-current="{{nav.reports.cur}}" style="flex: 1 1 100px; min-height: 46px; border: 0; border-radius: 14px; padding: 10px 14px; background: {{nav.reports.bg}}; color: {{nav.reports.fg}}; display: flex; align-items: center; gap: 10px; font-weight: 700">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11"></path><path d="M12 20V5"></path><path d="M19 20v-6"></path></svg>
+Relatórios</button>
+<button class="hv" onClick="{{goAvatar}}" aria-current="{{nav.avatar.cur}}" style="flex: 1 1 100px; min-height: 46px; border: 0; border-radius: 14px; padding: 10px 14px; background: {{nav.avatar.bg}}; color: {{nav.avatar.fg}}; display: flex; align-items: center; gap: 10px; font-weight: 700">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path></svg>
+Avatar</button>
+<button class="hv" onClick="{{goAgent}}" aria-current="{{nav.agent.cur}}" style="flex: 1 1 100px; min-height: 46px; border: 0; border-radius: 14px; padding: 10px 14px; background: {{nav.agent.bg}}; color: {{nav.agent.fg}}; display: flex; align-items: center; gap: 10px; font-weight: 700">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+Pio</button>
+</div>
+</nav>
+</sc-if>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<sc-if value="{{showNowBar}}" hint-placeholder-val="{{ false }}">
+<div class="fade" role="status" style="background: #222538; border: 1px solid #353a55; border-radius: 20px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(8,9,18,.3)">
+<span class="{{now.dotClass}}" aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: {{now.color}}; flex: none"></span>
+<span aria-hidden="true" style="font-size: 22px">{{now.emoji}}</span>
+<span style="font-weight: 700; flex: 1 1 140px; min-width: 0">{{now.name}} <span style="font-weight: 400; color: #a9a7bd">· {{now.status}}</span></span>
+<span style="font-family: 'Pixelify Sans', Nunito, sans-serif; font-size: 22px; font-variant-numeric: tabular-nums; color: #f1eefb">{{now.clock}}</span>
+<button class="hv" onClick="{{now.open}}" style="min-height: 44px; border: 1px solid #454a68; background: transparent; border-radius: 14px; padding: 8px 16px; font-weight: 700">Abrir</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isEditor}}" hint-placeholder-val="{{ false }}">
+<section class="fade" style="display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -.3px">{{editor.title}}</h1>
+<p style="margin: 0; color: #a9a7bd; max-width: 620px">{{editor.sub}}</p>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 1 1 260px; box-sizing: border-box; background: #1f2231; border-radius: 26px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; box-shadow: 0 10px 30px rgba(8,9,18,.35)">
+<div role="img" aria-label="Pré-visualização do seu avatar em pixel art" style="position: relative; width: 224px; height: 224px; overflow: hidden; border-radius: 28px; background: {{av.bg}}; flex: none">
+<div style="position: absolute; left: -14px; top: -14px; width: 14px; height: 14px; box-shadow: {{av.s14}}"></div>
+</div>
+<div style="width: 100%; display: flex; flex-direction: column; gap: 6px">
+<label for="nome" style="font-size: 13px; font-weight: 700; color: #a9a7bd">Como podemos te chamar?</label>
+<input id="nome" value="{{userName}}" onChange="{{onUserName}}" placeholder="Seu nome ou apelido" autocomplete="off" style="min-height: 46px; box-sizing: border-box; width: 100%; border-radius: 14px; border: 1px solid #3a3f5a; background: #171926; color: #e8e6f0; padding: 10px 14px">
+</div>
+<button class="hv" onClick="{{shuffle}}" style="min-height: 44px; border: 1px solid #454a68; background: transparent; border-radius: 14px; padding: 8px 16px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4"></path><path d="M3 17h4l3-3"></path><path d="M14 10l3-3h4"></path><path d="M18 4l3 3-3 3"></path><path d="M18 14l3 3-3 3"></path></svg>
+Surpreenda-me</button>
+<button class="hv" onClick="{{editor.done}}" style="width: 100%; min-height: 50px; border: 0; border-radius: 16px; background: {{accent}}; color: #1b1a2a; font-weight: 800; font-size: 17px">{{editor.cta}}</button>
+</div>
+<div style="flex: 999 1 380px; min-width: 0; box-sizing: border-box; background: #1f2231; border-radius: 26px; padding: 24px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 10px 30px rgba(8,9,18,.35)">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<div role="group" aria-label="{{g.label}}" style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd; letter-spacing: .4px; text-transform: uppercase">{{g.label}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{g.opts}}" as="o" hint-placeholder-count="5">
+<button class="hv" onClick="{{o.pick}}" aria-label="{{o.aria}}" aria-pressed="{{o.on}}" style="min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 14px; border: 2px solid {{o.bd}}; background: {{o.bg}}; color: {{o.fg}}; font-weight: 700; font-size: 14px">{{o.label}}</button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
+<section class="fade" style="display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div role="img" aria-label="Seu avatar" style="position: relative; width: 80px; height: 80px; overflow: hidden; border-radius: 22px; background: {{av.bg}}; flex: none; box-shadow: 0 8px 22px rgba(8,9,18,.4)">
+<div style="position: absolute; left: -5px; top: -5px; width: 5px; height: 5px; box-shadow: {{av.s5}}"></div>
+</div>
+<div style="flex: 1 1 240px; min-width: 0">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -.3px">{{greeting}}</h1>
+<p style="margin: 4px 0 0; color: #a9a7bd">{{dateLine}} · {{greetSub}}</p>
+</div>
+</header>
+
+<form onSubmit="{{pio.send}}" style="background: #1f2231; border: 1px solid #2c3048; border-radius: 22px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(8,9,18,.3)">
+<div aria-hidden="true" style="position: relative; width: 30px; height: 27px; overflow: hidden; flex: none"><div style="position: absolute; left: -3px; top: -3px; width: 3px; height: 3px; box-shadow: {{pio.s3}}"></div></div>
+<input aria-label="Peça algo ao Pio, seu companheiro de rotina" value="{{pio.draft}}" onChange="{{pio.onDraft}}" placeholder="Peça ao Pio: “começar Estudos” ou “como foi minha semana?”" autocomplete="off" style="flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #e8e6f0; padding: 0 4px">
+<button class="hv" type="submit" aria-label="Enviar para o Pio" style="width: 44px; height: 44px; border: 0; border-radius: 14px; background: {{accent}}; color: #1b1a2a; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg></button>
+</form>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+<div style="background: #1f2231; border-radius: 24px; padding: 20px; display: flex; align-items: center; gap: 18px; box-shadow: 0 10px 30px rgba(8,9,18,.35)">
+<div role="img" aria-label="{{ring.aria}}" style="width: 96px; height: 96px; border-radius: 50%; background: {{ring.bg}}; display: flex; align-items: center; justify-content: center; flex: none">
+<div style="width: 74px; height: 74px; border-radius: 50%; background: #1f2231; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px">{{ring.pct}}</div>
+</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Tempo de hoje</div>
+<div style="font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums">{{todayTotal}}</div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #a9a7bd">
+<button onClick="{{goalDown}}" aria-label="Diminuir intenção do dia" style="width: 44px; height: 44px; margin: -8px -4px; border: 0; background: transparent; font-size: 20px; color: #cdbff5">−</button>
+<span>intenção: {{goalLabel}}</span>
+<button onClick="{{goalUp}}" aria-label="Aumentar intenção do dia" style="width: 44px; height: 44px; margin: -8px -4px; border: 0; background: transparent; font-size: 20px; color: #cdbff5">+</button>
+</div>
+</div>
+</div>
+<div style="background: #1f2231; border-radius: 24px; padding: 20px; display: flex; align-items: center; gap: 16px; box-shadow: 0 10px 30px rgba(8,9,18,.35)">
+<span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 20px; background: {{top.tint}}; display: flex; align-items: center; justify-content: center; font-size: 32px; flex: none">{{top.emoji}}</span>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Mais tempo hoje</div>
+<div style="font-size: 20px; font-weight: 800; overflow: hidden; text-overflow: ellipsis">{{top.name}}</div>
+<div style="font-size: 14px; color: #a9a7bd">{{top.time}}</div>
+</div>
+</div>
+<div style="background: #1f2231; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 30px rgba(8,9,18,.35)">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Sua jornada</div>
+<div style="font-size: 20px; font-weight: 800">{{journey}}</div>
+<div role="img" aria-label="{{week7Aria}}" style="display: flex; gap: 8px">
+<sc-for list="{{week7}}" as="w" hint-placeholder-count="7">
+<span style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #a9a7bd">
+<span style="width: 100%; max-width: 30px; height: 12px; border-radius: 6px; background: {{w.bg}}"></span>{{w.l}}</span>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 800">Suas atividades</h2>
+<button class="hv" onClick="{{newAct}}" style="min-height: 46px; border: 0; border-radius: 14px; background: #2a2e45; color: #e8e6f0; padding: 10px 18px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+Nova atividade</button>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px">
+<sc-for list="{{acts}}" as="a" hint-placeholder-count="6">
+<button class="hv" onClick="{{a.open}}" aria-label="{{a.aria}}" style="text-align: left; border: 1px solid {{a.bd}}; background: #1f2231; border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 30px rgba(8,9,18,.3)">
+<span style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span aria-hidden="true" style="width: 60px; height: 60px; border-radius: 20px; background: {{a.tint}}; display: flex; align-items: center; justify-content: center; font-size: 32px">{{a.emoji}}</span>
+<span style="font-size: 12px; font-weight: 700; color: {{a.color}}">{{a.status}}</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis">{{a.name}}</span>
+<span style="font-size: 14px; color: #a9a7bd; font-variant-numeric: tabular-nums">{{a.time}} hoje</span>
+</span>
+<span style="display: block; height: 6px; border-radius: 3px; background: #2a2e40; overflow: hidden">
+<span style="display: block; height: 100%; width: {{a.w}}%; border-radius: 3px; background: {{a.color}}; transition: width .6s ease"></span>
+</span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{noActs}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; color: #a9a7bd; background: #1f2231; border-radius: 20px; padding: 24px; text-align: center">Nenhuma atividade por aqui ainda. Crie a primeira quando quiser.</p>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{isActivity}}" hint-placeholder-val="{{ false }}">
+<section class="fade" style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px">
+<button class="hv" onClick="{{goHome}}" style="min-height: 44px; border: 0; background: transparent; color: #cdbff5; font-weight: 700; display: flex; align-items: center; gap: 8px; padding: 8px 4px">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+Voltar ao início</button>
+<button class="hv" onClick="{{sel.edit}}" style="min-height: 44px; border: 1px solid #454a68; background: transparent; border-radius: 14px; padding: 8px 16px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>
+Editar atividade</button>
+</div>
+<div style="background: #1f2231; border-radius: 30px; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; box-shadow: 0 14px 40px rgba(8,9,18,.4)">
+<span aria-hidden="true" style="width: 104px; height: 104px; border-radius: 32px; background: {{sel.tint}}; display: flex; align-items: center; justify-content: center; font-size: 56px">{{sel.emoji}}</span>
+<h1 style="margin: 0; font-size: 28px; font-weight: 800">{{sel.name}}</h1>
+<div role="status" style="display: flex; align-items: center; gap: 8px; color: {{sel.color}}; font-weight: 700">
+<span class="{{sel.dotClass}}" aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: {{sel.color}}"></span>{{sel.status}}</div>
+<div role="timer" style="font-family: 'Pixelify Sans', Nunito, sans-serif; font-size: 64px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: 2px; color: #f4f1fd">{{sel.clock}}</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px">
+<sc-if value="{{sel.canStart}}" hint-placeholder-val="{{ true }}">
+<button class="hv" onClick="{{sel.start}}" style="min-height: 54px; min-width: 180px; border: 0; border-radius: 18px; background: {{accent}}; color: #1b1a2a; font-weight: 800; font-size: 18px; padding: 12px 28px">Iniciar</button>
+</sc-if>
+<sc-if value="{{sel.canPause}}" hint-placeholder-val="{{ false }}">
+<button class="hv" onClick="{{pause}}" style="min-height: 54px; min-width: 150px; border: 0; border-radius: 18px; background: #2f3350; color: #e8e6f0; font-weight: 800; font-size: 18px; padding: 12px 28px">Pausar</button>
+</sc-if>
+<sc-if value="{{sel.canResume}}" hint-placeholder-val="{{ false }}">
+<button class="hv" onClick="{{resume}}" style="min-height: 54px; min-width: 150px; border: 0; border-radius: 18px; background: {{accent}}; color: #1b1a2a; font-weight: 800; font-size: 18px; padding: 12px 28px">Retomar</button>
+</sc-if>
+<sc-if value="{{sel.canFinish}}" hint-placeholder-val="{{ false }}">
+<button class="hv" onClick="{{finish}}" style="min-height: 54px; min-width: 150px; border: 1px solid #50557a; border-radius: 18px; background: transparent; color: #e8e6f0; font-weight: 800; font-size: 18px; padding: 12px 28px">Finalizar</button>
+</sc-if>
+</div>
+<p style="margin: 0; font-size: 14px; color: #a9a7bd; max-width: 440px">{{sel.hint}}</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+<div style="background: #1f2231; border-radius: 22px; padding: 18px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Hoje</div>
+<div style="font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums">{{sel.today}}</div>
+</div>
+<div style="background: #1f2231; border-radius: 22px; padding: 18px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Esta semana</div>
+<div style="font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums">{{sel.week}}</div>
+</div>
+<div style="background: #1f2231; border-radius: 22px; padding: 18px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Desde o começo</div>
+<div style="font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums">{{sel.all}}</div>
+</div>
+</div>
+<div style="background: #1f2231; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 800">Registros de hoje</h2>
+<sc-for list="{{sel.records}}" as="r" hint-placeholder-count="2">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #2a2e40; font-variant-numeric: tabular-nums">
+<span style="color: #a9a7bd">{{r.range}}</span><span style="font-weight: 700">{{r.dur}}</span>
+</div>
+</sc-for>
+<sc-if value="{{sel.noRecords}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; color: #a9a7bd; font-size: 14px">Nada registrado hoje nesta atividade. Comece quando fizer sentido.</p>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isAgent}}" hint-placeholder-val="{{ false }}">
+<section class="fade" style="display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 18px">
+<div aria-hidden="true" style="width: 84px; height: 84px; border-radius: 24px; background: #232540; display: flex; align-items: center; justify-content: center; flex: none">
+<div style="position: relative; width: 60px; height: 54px; overflow: hidden"><div style="position: absolute; left: -6px; top: -6px; width: 6px; height: 6px; box-shadow: {{pio.s6}}"></div></div>
+</div>
+<div style="flex: 1 1 240px; min-width: 0">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -.3px">Pio</h1>
+<p style="margin: 4px 0 0; color: #a9a7bd; max-width: 560px">Seu companheiro de rotina. Peça para iniciar ou pausar um cronômetro, registrar um tempo que ficou para trás ou entender como anda a sua semana.</p>
+</div>
+</header>
+<div style="background: #1f2231; border-radius: 26px; padding: 20px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 10px 30px rgba(8,9,18,.35)">
+<div role="log" aria-live="polite" aria-label="Conversa com o Pio" style="display: flex; flex-direction: column; gap: 10px; min-height: 220px; justify-content: flex-end">
+<sc-for list="{{pio.msgs}}" as="m" hint-placeholder-count="2">
+<div style="display: flex; justify-content: {{m.j}}">
+<div style="max-width: min(540px, 88%); background: {{m.bg}}; color: #f1eefb; border-radius: {{m.r}}; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px">
+<span>{{m.text}}</span>
+<sc-if value="{{m.hasAct}}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: center; gap: 8px; background: #1a1c2a; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 700; color: #c9e3cc">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"></path></svg>{{m.act}}</span>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+<div role="group" aria-label="Sugestões" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{pio.chips}}" as="c" hint-placeholder-count="3">
+<button class="hv" onClick="{{c.pick}}" style="min-height: 44px; border: 1px solid #3a3f5a; background: transparent; border-radius: 22px; padding: 8px 16px; font-size: 14px; font-weight: 700; color: #cdbff5">{{c.label}}</button>
+</sc-for>
+</div>
+<form onSubmit="{{pio.send}}" style="display: flex; gap: 8px">
+<input aria-label="Mensagem para o Pio" value="{{pio.draft}}" onChange="{{pio.onDraft}}" placeholder="Escreva com as suas palavras…" autocomplete="off" style="flex: 1 1 0; min-width: 0; min-height: 48px; box-sizing: border-box; border-radius: 16px; border: 1px solid #3a3f5a; background: #171926; color: #e8e6f0; padding: 10px 16px">
+<button class="hv" type="submit" aria-label="Enviar" style="width: 48px; height: 48px; border: 0; border-radius: 16px; background: {{accent}}; color: #1b1a2a; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg></button>
+</form>
+</div>
+<p style="margin: 0; font-size: 13px; color: #a9a7bd; max-width: 640px">O Pio vê apenas resumos do seu tempo, pede a sua confirmação antes de excluir qualquer coisa e nunca compara você com ninguém.</p>
+</section>
+</sc-if>
+
+<sc-if value="{{isReports}}" hint-placeholder-val="{{ false }}">
+<section class="fade" style="display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -.3px">Relatórios</h1>
+<p style="margin: 0; color: #a9a7bd">Um olhar tranquilo sobre como o seu tempo tem sido vivido.</p>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div role="group" aria-label="Tipo de relatório" style="display: flex; gap: 4px; background: #1f2231; border-radius: 16px; padding: 4px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="min-height: 44px; border: 0; border-radius: 12px; padding: 8px 18px; background: {{t.bg}}; color: {{t.fg}}; font-weight: 700; transition: background-color .25s ease">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<button class="hv" onClick="{{rep.prev}}" aria-label="Período anterior" style="width: 44px; height: 44px; border: 1px solid #454a68; background: transparent; border-radius: 14px; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span aria-live="polite" style="min-width: 150px; text-align: center; font-weight: 700">{{rep.label}}</span>
+<button class="hv" onClick="{{rep.next}}" disabled="{{rep.noNext}}" aria-label="Próximo período" style="width: 44px; height: 44px; border: 1px solid #454a68; background: transparent; border-radius: 14px; display: flex; align-items: center; justify-content: center; opacity: {{rep.nextOp}}">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+</div>
+
+<sc-if value="{{rep.sample}}" hint-placeholder-val="{{ false }}">
+<div style="background: #262339; border: 1px solid #45406a; border-radius: 18px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<span style="color: #d9d2f5">Você está vendo dados de exemplo misturados ao seu histórico.</span>
+<button class="hv" onClick="{{clearSample}}" style="min-height: 44px; border: 1px solid #5a5488; background: transparent; border-radius: 12px; padding: 8px 14px; font-weight: 700">Remover exemplos</button>
+</div>
+</sc-if>
+
+<sc-if value="{{rep.hasNote}}" hint-placeholder-val="{{ false }}">
+<div style="background: #232540; border: 1px solid #3b3d62; border-radius: 22px; padding: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div aria-hidden="true" style="position: relative; width: 40px; height: 36px; overflow: hidden; flex: none"><div style="position: absolute; left: -4px; top: -4px; width: 4px; height: 4px; box-shadow: {{pio.s4}}"></div></div>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 700; color: #cdbff5">Nota do Pio sobre a semana</div>
+<p style="margin: 0; color: #e0ddef">{{rep.note}}</p>
+</div>
+<button class="hv" onClick="{{goAgent}}" style="min-height: 44px; border: 1px solid #55588a; background: transparent; border-radius: 14px; padding: 8px 16px; font-weight: 700">Conversar sobre isso</button>
+</div>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+<div style="background: #1f2231; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Tempo total registrado</div>
+<div style="font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums">{{rep.total}}</div>
+<div style="font-size: 13px; color: #a9a7bd">{{rep.prevNote}}</div>
+</div>
+<div style="background: #1f2231; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">Atividade mais praticada</div>
+<div style="font-size: 22px; font-weight: 800; overflow: hidden; text-overflow: ellipsis">{{rep.topName}}</div>
+<div style="font-size: 13px; color: #a9a7bd">{{rep.topTime}}</div>
+</div>
+<div style="background: #1f2231; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 700; color: #a9a7bd">{{rep.thirdLabel}}</div>
+<div style="font-size: 22px; font-weight: 800">{{rep.thirdValue}}</div>
+<div style="font-size: 13px; color: #a9a7bd">{{rep.thirdNote}}</div>
+</div>
+</div>
+
+<sc-if value="{{rep.empty}}" hint-placeholder-val="{{ false }}">
+<div style="background: #1f2231; border-radius: 24px; padding: 36px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<p style="margin: 0; font-size: 18px; font-weight: 700">Nada registrado neste período — e tudo bem.</p>
+<p style="margin: 0; color: #a9a7bd; max-width: 460px">Os gráficos aparecem aqui conforme você usa o cronômetro das suas atividades.</p>
+<sc-if value="{{rep.offerSample}}" hint-placeholder-val="{{ false }}">
+<button class="hv" onClick="{{loadSample}}" style="min-height: 46px; border: 1px solid #454a68; background: transparent; border-radius: 14px; padding: 10px 18px; font-weight: 700">Ver com dados de exemplo</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{rep.hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<div style="flex: 1 1 320px; min-width: 0; box-sizing: border-box; background: #1f2231; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">Distribuição do tempo</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 22px">
+<div role="img" aria-label="{{rep.donutAria}}" style="width: 150px; height: 150px; border-radius: 50%; background: {{rep.donut}}; display: flex; align-items: center; justify-content: center; flex: none">
+<div style="width: 96px; height: 96px; border-radius: 50%; background: #1f2231; display: flex; flex-direction: column; align-items: center; justify-content: center">
+<span style="font-size: 11px; color: #a9a7bd">total</span>
+<span style="font-weight: 800; font-size: 16px">{{rep.total}}</span>
+</div>
+</div>
+<div style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{rep.legend}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{l.color}}; flex: none"></span><span aria-hidden="true">{{l.emoji}}</span><span style="font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{l.name}}</span></span>
+<span style="color: #a9a7bd; white-space: nowrap; font-variant-numeric: tabular-nums">{{l.time}} · {{l.pct}}</span>
+</div>
+<div style="height: 6px; border-radius: 3px; background: #2a2e40; overflow: hidden"><div style="height: 100%; width: {{l.w}}%; border-radius: 3px; background: {{l.color}}"></div></div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="flex: 1.4 1 380px; min-width: 0; box-sizing: border-box; background: #1f2231; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">{{rep.c1.title}}</h2>
+<p style="margin: 0 0 12px; font-size: 14px; color: #a9a7bd">{{rep.c1.sub}}</p>
+<div role="img" aria-label="{{rep.c1.aria}}" style="display: flex; align-items: flex-end; gap: {{rep.c1.gap}}">
+<sc-for list="{{rep.c1.bars}}" as="b" hint-placeholder-count="7">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div style="height: 16px; display: flex; justify-content: center; font-size: 11px; white-space: nowrap; color: {{b.lc}}; font-variant-numeric: tabular-nums">{{b.top}}</div>
+<div style="width: 100%; height: 150px; display: flex; align-items: flex-end; border-bottom: 1px solid #2f3348">
+<div style="width: 100%; height: {{b.h}}%; border-radius: 7px 7px 0 0; overflow: hidden; display: flex; flex-direction: column-reverse; gap: 1px">
+<sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
+<div style="flex: {{s.f}} 0 0px; background: {{s.color}}"></div>
+</sc-for>
+</div>
+</div>
+<div style="height: 16px; display: flex; justify-content: center; font-size: 11px; white-space: nowrap; color: {{b.lc}}; font-weight: {{b.fw}}">{{b.label}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<sc-if value="{{rep.hasC2}}" hint-placeholder-val="{{ false }}">
+<div style="background: #1f2231; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 800">{{rep.c2.title}}</h2>
+<p style="margin: 0 0 12px; font-size: 14px; color: #a9a7bd">{{rep.c2.sub}}</p>
+<div role="img" aria-label="{{rep.c2.aria}}" style="display: flex; align-items: flex-end; gap: {{rep.c2.gap}}">
+<sc-for list="{{rep.c2.bars}}" as="b" hint-placeholder-count="30">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div style="width: 100%; height: 130px; display: flex; align-items: flex-end; border-bottom: 1px solid #2f3348">
+<div style="width: 100%; height: {{b.h}}%; border-radius: 4px 4px 0 0; overflow: hidden; display: flex; flex-direction: column-reverse; gap: 1px">
+<sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
+<div style="flex: {{s.f}} 0 0px; background: {{s.color}}"></div>
+</sc-for>
+</div>
+</div>
+<div style="height: 16px; display: flex; justify-content: center; font-size: 11px; white-space: nowrap; color: {{b.lc}}; font-weight: {{b.fw}}">{{b.label}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</sc-if>
+</section>
+</sc-if>
+
+</main>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#b3a4e0","options":["#b3a4e0","#e3b094","#9cc5a1","#8fb8de"]},"$preview":{"width":1360,"height":1040}}'>
+class Component extends DCLogic {
+  state = this.initState();
+
+  K() {
+    return {
+      key: 'ninho.v1',
+      palette: ['#a99be0', '#e3b094', '#9cc5a1', '#8fb8de', '#dba0b4', '#d9c58f', '#86c5c0', '#b9b3cc', '#c9a0dc', '#e0a58a'],
+      colorNames: ['lavanda', 'pêssego', 'sálvia', 'céu', 'rosa antigo', 'areia', 'água', 'névoa', 'lilás', 'argila'],
+      emojis: ['🏋️', '🎓', '💼', '📚', '🎮', '💤', '🧘', '🏃', '🎨', '🎵', '🍳', '🧹', '💻', '✍️', '📖', '🌱', '🚶', '🛒', '🧠', '☕', '🐾', '🎬', '🚴', '🫖'],
+      skin: ['#f6d7bd', '#e8b996', '#c98e68', '#9a6645', '#6b4430'],
+      hairColor: ['#2b2530', '#5a3a2a', '#a0633a', '#d9b36c', '#b8b5c8', '#a98bd6', '#e59aa8', '#6fa8a0'],
+      bg: ['#2a2e45', '#3a3352', '#2c3f3c', '#4a3a3a', '#33405a'],
+      hair: [['curto', 'Curto'], ['longo', 'Longo'], ['espetado', 'Espetado'], ['coque', 'Coque'], ['cacheado', 'Cacheado'], ['franja', 'Franja'], ['careca', 'Sem cabelo']],
+      face: [['calmo', 'Calmo'], ['feliz', 'Feliz'], ['sereno', 'Sereno'], ['surpreso', 'Surpreso'], ['piscando', 'Piscando']],
+      cloth: [['camiseta', 'Camiseta'], ['moletom', 'Moletom'], ['listrada', 'Listrada'], ['jaqueta', 'Jaqueta']],
+      acc: [['nenhum', 'Nenhum'], ['oculos', 'Óculos'], ['fones', 'Fones'], ['bone', 'Boné'], ['cachecol', 'Cachecol'], ['flor', 'Flor']],
+      extra: [['nenhum', 'Nenhum'], ['bochechas', 'Bochechas coradas'], ['sardas', 'Sardas'], ['estrelas', 'Estrelinhas']],
+      wd: ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
+    };
+  }
+
+  defaults() {
+    const p = this.K().palette;
+    const ex = [['🏋️', 'Academia'], ['🎓', 'Faculdade'], ['💼', 'Trabalho'], ['📚', 'Estudos'], ['🎮', 'Lazer'], ['💤', 'Descanso']];
+    return {
+      onboarded: false, since: Date.now(), name: '', goalMin: 240,
+      avatar: { skin: '#e8b996', hair: 'curto', hairColor: '#5a3a2a', face: 'feliz', cloth: 'moletom', clothColor: '#a99be0', acc: 'nenhum', extra: 'bochechas', bg: '#2a2e45' },
+      activities: ex.map((e, i) => ({ id: 'a' + i, emoji: e[0], name: e[1], color: p[i] })),
+      sessions: [], timer: null
+    };
+  }
+
+  initState() {
+    let data = null;
+    try { const raw = window.localStorage.getItem(this.K().key); if (raw) data = JSON.parse(raw); } catch (e) { data = null; }
+    if (!data || !data.activities || !data.avatar) data = this.defaults();
+    return { data: data, view: 'home', selId: null, form: null, confirm: null, toast: null, tab: 'day', offset: 0, tick: 0, draft: '' };
+  }
+
+  componentDidMount() {
+    this._iv = setInterval(() => {
+      const t = this.state.data.timer;
+      this._n = (this._n || 0) + 1;
+      if ((t && t.segStart) || this._n % 20 === 0) this.setState({ tick: Date.now() });
+    }, 1000);
+  }
+  componentWillUnmount() { clearInterval(this._iv); clearTimeout(this._tt); }
+
+  update(fn, extra) {
+    const data = JSON.parse(JSON.stringify(this.state.data));
+    fn(data);
+    try { window.localStorage.setItem(this.K().key, JSON.stringify(data)); } catch (e) {}
+    this.setState(Object.assign({ data: data }, extra || {}));
+  }
+  say(text) {
+    clearTimeout(this._tt);
+    this.setState({ toast: text });
+    this._tt = setTimeout(() => this.setState({ toast: null }), 3400);
+  }
+
+  dayStart(ts) { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  addDays(ts, n) { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); }
+  weekStart(ts) { const d = new Date(ts); return this.addDays(ts, -((d.getDay() + 6) % 7)); }
+  fmt(ms) {
+    if (ms < 60000) return ms < 1000 ? '0min' : Math.floor(ms / 1000) + 's';
+    const m = Math.floor(ms / 60000), h = Math.floor(m / 60);
+    return h ? h + 'h' + (m % 60 ? ' ' + (m % 60) + 'min' : '') : m + 'min';
+  }
+  clock(ms) {
+    const s = Math.floor(ms / 1000), p = (n) => (n < 10 ? '0' : '') + n;
+    return p(Math.floor(s / 3600)) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
+  }
+  hm(ts) { const d = new Date(ts), p = (n) => (n < 10 ? '0' : '') + n; return p(d.getHours()) + ':' + p(d.getMinutes()); }
+  dstr(ts, o) { return new Date(ts).toLocaleDateString('pt-BR', o); }
+
+  segs(now) {
+    const d = this.state.data, out = d.sessions.slice(), t = d.timer;
+    if (t && t.segStart) out.push({ actId: t.actId, start: t.segStart, end: now });
+    return out;
+  }
+  totals(segs, from, to) {
+    const by = {}; let total = 0, count = 0;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i], a = Math.max(s.start, from), b = Math.min(s.end, to);
+      if (b > a) { by[s.actId] = (by[s.actId] || 0) + (b - a); total += b - a; count++; }
+    }
+    return { by: by, total: total, count: count };
+  }
+
+  finishIn(d, now) {
+    const t = d.timer; if (!t) return 0;
+    let ms = t.acc;
+    if (t.segStart) { ms += now - t.segStart; if (now - t.segStart >= 1000) d.sessions.push({ actId: t.actId, start: t.segStart, end: now }); }
+    d.timer = null;
+    return ms;
+  }
+  start(id) {
+    const d = this.state.data, t = d.timer, by = {};
+    d.activities.forEach((a) => { by[a.id] = a; });
+    if (t && t.actId !== id && by[t.actId]) {
+      const cur = by[t.actId], nxt = by[id];
+      this.setState({ confirm: {
+        title: 'Uma atividade por vez',
+        body: cur.emoji + ' ' + cur.name + ' ainda está com o cronômetro aberto. Quer finalizar essa sessão e começar ' + nxt.name + '?',
+        yesLabel: 'Finalizar e iniciar', noLabel: 'Continuar em ' + cur.name,
+        yes: () => { const now = Date.now(); this.update((x) => { this.finishIn(x, now); x.timer = { actId: id, segStart: now, acc: 0 }; }, { confirm: null }); this.say('Sessão de ' + cur.name + ' guardada. Boa ' + nxt.name + '!'); }
+      } });
+      return;
+    }
+    const now = Date.now();
+    this.update((x) => { x.timer = { actId: id, segStart: now, acc: 0 }; });
+    this.say(by[id].emoji + ' ' + by[id].name + ' iniciada. No seu ritmo.');
+  }
+  pause() {
+    const now = Date.now();
+    this.update((x) => { const t = x.timer; if (!t || !t.segStart) return; if (now - t.segStart >= 1000) x.sessions.push({ actId: t.actId, start: t.segStart, end: now }); t.acc += now - t.segStart; t.segStart = null; });
+  }
+  resume() { const now = Date.now(); this.update((x) => { if (x.timer && !x.timer.segStart) x.timer.segStart = now; }); }
+  finish() {
+    const now = Date.now(), t = this.state.data.timer; if (!t) return;
+    const a = this.state.data.activities.filter((x) => x.id === t.actId)[0];
+    let ms = 0;
+    this.update((x) => { ms = this.finishIn(x, now); });
+    this.say('Sessão guardada · ' + this.fmt(ms) + (a ? ' em ' + a.name : ''));
+  }
+
+  shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + amt));
+    const r = c(n >> 16), g = c((n >> 8) & 255), b = c(n & 255);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  avatarMap(a) {
+    const m = {}, p = (x, y, c) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) m[x + ',' + y] = c; };
+    const r = (x1, x2, y, c) => { for (let x = x1; x <= x2; x++) p(x, y, c); };
+    const sk = a.skin, hc = a.hairColor, cc = a.clothColor, dk = '#2a2433', mc = this.shade(sk, -70);
+    if (a.extra === 'estrelas') { p(1, 2, '#f1e3a6'); p(14, 5, '#f1e3a6'); p(14, 0, '#fff4c9'); p(1, 9, '#f1e3a6'); p(0, 5, '#fff4c9'); }
+    for (let y = 3; y <= 10; y++) r(4, 11, y, sk);
+    p(3, 6, sk); p(3, 7, sk); p(12, 6, sk); p(12, 7, sk);
+    r(7, 8, 11, this.shade(sk, -22));
+    for (let y = 12; y <= 15; y++) r(3, 12, y, cc);
+    for (let y = 13; y <= 15; y++) { p(2, y, cc); p(13, y, cc); }
+    if (a.cloth === 'camiseta') { r(7, 8, 12, sk); }
+    if (a.cloth === 'moletom') { const h = this.shade(cc, -24); r(5, 10, 12, h); p(6, 13, '#f2eef8'); p(9, 13, '#f2eef8'); r(6, 9, 15, h); }
+    if (a.cloth === 'listrada') { const l = this.shade(cc, 45); r(7, 8, 12, sk); r(2, 13, 13, l); r(2, 13, 15, l); }
+    if (a.cloth === 'jaqueta') { const h = this.shade(cc, -30); for (let y = 12; y <= 15; y++) r(7, 8, y, '#ece8f4'); p(6, 12, h); p(9, 12, h); p(6, 13, h); p(9, 13, h); }
+    const smile = () => { p(6, 8, mc); r(7, 8, 9, mc); p(9, 8, mc); };
+    if (a.face === 'calmo') { p(6, 6, dk); p(9, 6, dk); r(7, 8, 9, mc); }
+    if (a.face === 'feliz') { p(6, 6, dk); p(9, 6, dk); smile(); }
+    if (a.face === 'sereno') { r(5, 6, 6, dk); r(9, 10, 6, dk); smile(); }
+    if (a.face === 'surpreso') { p(6, 6, dk); p(9, 6, dk); r(7, 8, 8, dk); r(7, 8, 9, dk); }
+    if (a.face === 'piscando') { p(6, 6, dk); r(9, 10, 6, dk); smile(); }
+    if (a.extra === 'bochechas') { p(5, 8, '#e79aa0'); p(10, 8, '#e79aa0'); }
+    if (a.extra === 'sardas') { const f = this.shade(sk, -40); p(5, 7, f); p(10, 7, f); p(4, 8, f); p(11, 8, f); }
+    const h = a.hair;
+    if (h !== 'careca') { r(4, 11, 2, hc); r(3, 12, 3, hc); p(3, 4, hc); p(12, 4, hc); }
+    if (h === 'curto') { p(4, 4, hc); p(11, 4, hc); p(3, 5, hc); p(12, 5, hc); }
+    if (h === 'longo') { p(4, 4, hc); p(11, 4, hc); for (let y = 5; y <= 12; y++) { p(3, y, hc); p(12, y, hc); } for (let y = 9; y <= 12; y++) { p(2, y, hc); p(13, y, hc); } }
+    if (h === 'espetado') { p(4, 1, hc); p(6, 1, hc); p(8, 1, hc); p(10, 1, hc); p(5, 0, hc); p(9, 0, hc); }
+    if (h === 'coque') { r(7, 8, 0, hc); r(6, 9, 1, hc); p(4, 4, hc); p(11, 4, hc); }
+    if (h === 'cacheado') { r(5, 10, 1, hc); r(3, 12, 2, hc); r(2, 13, 3, hc); p(2, 4, hc); p(4, 4, hc); p(11, 4, hc); p(13, 4, hc); p(2, 5, hc); p(3, 5, hc); p(12, 5, hc); p(13, 5, hc); p(2, 6, hc); p(13, 6, hc); }
+    if (h === 'franja') { r(4, 11, 4, hc); p(3, 5, hc); p(12, 5, hc); p(4, 5, hc); p(11, 5, hc); }
+    if (a.acc === 'oculos') { const g = '#5b6aa0'; r(5, 10, 5, g); p(5, 6, g); p(7, 6, g); p(8, 6, g); p(10, 6, g); r(5, 10, 7, g); p(4, 6, g); p(11, 6, g); }
+    if (a.acc === 'fones') { const g = '#8fb8de'; r(4, 11, 1, g); p(3, 2, g); p(12, 2, g); p(3, 3, g); p(12, 3, g); p(3, 4, g); p(12, 4, g); for (let y = 5; y <= 8; y++) { p(2, y, g); p(3, y, g); p(12, y, g); p(13, y, g); } }
+    if (a.acc === 'bone') { r(5, 10, 1, cc); r(4, 11, 2, cc); r(3, 12, 3, cc); r(3, 14, 4, this.shade(cc, -34)); }
+    if (a.acc === 'cachecol') { const s = cc === '#d9c58f' ? '#dba0b4' : '#d9c58f'; r(5, 10, 11, s); r(4, 11, 12, s); p(9, 13, s); p(9, 14, s); }
+    if (a.acc === 'flor') { const f = '#f0a8b8'; p(11, 1, f); p(10, 2, f); p(12, 2, f); p(11, 3, f); p(11, 2, '#f4dc8a'); }
+    return m;
+  }
+  shadow(m, px) {
+    return Object.keys(m).map((k) => { const q = k.split(','); return (+q[0] + 1) * px + 'px ' + (+q[1] + 1) * px + 'px 0 0.3px ' + m[k]; }).join(',');
+  }
+
+  openForm(a) {
+    const K = this.K();
+    this.setState({ form: a ? { mode: 'edit', id: a.id, name: a.name, emoji: a.emoji, color: a.color, err: false }
+      : { mode: 'new', id: null, name: '', emoji: '🌱', color: K.palette[this.state.data.activities.length % K.palette.length], err: false } });
+  }
+  saveForm() {
+    const f = this.state.form, name = f.name.trim();
+    if (!name) { this.setState({ form: Object.assign({}, f, { err: true }) }); return; }
+    const emoji = f.emoji.trim() || '🌱';
+    this.update((d) => {
+      if (f.mode === 'edit') { d.activities.forEach((a) => { if (a.id === f.id) { a.name = name; a.emoji = emoji; a.color = f.color; } }); }
+      else d.activities.push({ id: 'a' + Date.now().toString(36), name: name, emoji: emoji, color: f.color });
+    }, { form: null });
+    this.say(f.mode === 'edit' ? 'Atividade atualizada.' : emoji + ' ' + name + ' agora faz parte da sua rotina.');
+  }
+  removeAct(id) {
+    const a = this.state.data.activities.filter((x) => x.id === id)[0]; if (!a) return;
+    this.setState({ form: null, confirm: {
+      title: 'Excluir ' + a.name + '?',
+      body: 'A atividade sai da sua tela inicial. O tempo já registrado continua guardado nos relatórios.',
+      yesLabel: 'Excluir', noLabel: 'Manter',
+      yes: () => { const now = Date.now(); this.update((d) => { if (d.timer && d.timer.actId === id) this.finishIn(d, now); d.activities.forEach((x) => { if (x.id === id) x.archived = true; }); }, { confirm: null, view: 'home', selId: null }); this.say('Atividade removida. O histórico foi preservado.'); }
+    } });
+  }
+
+  loadSample() {
+    const now = Date.now(), t0 = this.dayStart(now);
+    this.update((d) => {
+      const live = d.activities.filter((a) => !a.archived);
+      let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let n = 1; n <= 40; n++) {
+        const day = this.addDays(t0, -n); let cursor = day + (7 + Math.floor(rnd() * 2)) * 3600000;
+        live.forEach((a) => {
+          if (rnd() < 0.55) { const dur = (20 + Math.floor(rnd() * 100)) * 60000; cursor += Math.floor(rnd() * 70) * 60000; d.sessions.push({ actId: a.id, start: cursor, end: cursor + dur, sample: true }); cursor += dur; }
+        });
+      }
+    });
+    this.say('Dados de exemplo carregados.');
+  }
+
+  norm(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  birdShadow(px, accent) {
+    const m = {}, p = (x, y, c) => { m[x + ',' + y] = c; }, r = (x1, x2, y, c) => { for (let x = x1; x <= x2; x++) p(x, y, c); };
+    const b = accent, w = this.shade(accent, -45), l = '#ece8f4', k = '#e3b094';
+    r(3, 6, 0, b); r(2, 7, 1, b); r(1, 8, 2, b); r(1, 8, 3, b); r(0, 8, 4, b); r(0, 8, 5, b); r(1, 7, 6, b); r(2, 6, 7, b);
+    r(4, 7, 4, l); r(3, 7, 5, l); r(3, 6, 6, l); r(1, 2, 4, w); r(1, 3, 5, w); p(6, 2, '#2a2433'); p(9, 3, k); p(3, 8, k); p(5, 8, k);
+    return this.shadow(m, px);
+  }
+  ask(text) {
+    text = (text || '').trim();
+    if (!text) { this.setState({ view: 'agent', selId: null }); return; }
+    const now = Date.now(); let r = null;
+    this.update((d) => {
+      r = this.agent(text, d, now);
+      d.chat = (d.chat || []).concat([{ who: 'me', text: text }, { who: 'pio', text: r.text, act: r.act || '' }]).slice(-30);
+    }, { draft: '', view: 'agent', selId: null });
+    if (r && r.after) r.after();
+  }
+  sumText(segs, from, to, word, byId, act) {
+    const t = this.totals(segs, from, to);
+    if (act) return t.by[act.id] ? act.emoji + ' ' + act.name + ': ' + this.fmt(t.by[act.id]) + ' ' + word + '.' : 'Ainda não há registros de ' + act.name + ' ' + word + '. Tudo bem — quando quiser, é só começar.';
+    if (!t.total) return 'Ainda não há registros ' + word + '. Tudo bem — quando quiser, é só começar.';
+    const ids = Object.keys(t.by).filter((id) => byId[id]).sort((a, b) => t.by[b] - t.by[a]), top = byId[ids[0]];
+    return 'Foram ' + this.fmt(t.total) + ' ' + word + ', em ' + ids.length + (ids.length === 1 ? ' atividade' : ' atividades') + '. A mais presente foi ' + top.emoji + ' ' + top.name + ', com ' + this.fmt(t.by[top.id]) + ' (' + Math.round(t.by[top.id] / t.total * 100) + '%).';
+  }
+  agent(text, d, now) {
+    const q = this.norm(text), has = function () { for (let i = 0; i < arguments.length; i++) if (q.indexOf(arguments[i]) >= 0) return true; return false; };
+    const byId = {}; d.activities.forEach((a) => { byId[a.id] = a; });
+    const live = d.activities.filter((a) => !a.archived);
+    const act = live.filter((a) => q.indexOf(this.norm(a.name)) >= 0)[0];
+    const t = d.timer && byId[d.timer.actId] ? d.timer : null, cur = t ? byId[t.actId] : null;
+    const segs = d.sessions.slice(); if (t && t.segStart) segs.push({ actId: t.actId, start: t.segStart, end: now });
+    const t0 = this.dayStart(now), t1 = this.addDays(t0, 1);
+    const mm = q.match(/(\d+(?:[.,]\d+)?)\s*(h|min|m\b)/);
+    if (mm && has('registr', 'esqueci', 'anot', 'adicion', 'coloc')) {
+      if (!act) return { text: 'Em qual atividade devo registrar esse tempo? Por exemplo: “registrar 30 min de ' + (live[0] ? live[0].name : 'Leitura') + ' ontem”.' };
+      const ms = Math.min(parseFloat(mm[1].replace(',', '.')) * (mm[2] === 'h' ? 3600000 : 60000), 12 * 3600000), yest = has('ontem');
+      let start, end;
+      if (yest) { start = this.addDays(t0, -1) + 12 * 3600000; end = start + ms; }
+      else { end = t && t.segStart ? t.segStart : now; start = Math.max(t0, end - ms); }
+      d.sessions.push({ actId: act.id, start: start, end: end, manual: true });
+      return { text: 'Pronto, guardei ' + this.fmt(end - start) + ' de ' + act.name + (yest ? ' no dia de ontem.' : ' no dia de hoje.'), act: 'Registro adicionado · ' + act.emoji + ' ' + act.name };
+    }
+    if (has('paus')) {
+      if (!t || !t.segStart) return { text: 'Não há cronômetro rodando agora.' };
+      if (now - t.segStart >= 1000) d.sessions.push({ actId: t.actId, start: t.segStart, end: now });
+      t.acc += now - t.segStart; t.segStart = null;
+      return { text: 'Pausei ' + cur.name + '. Respire um pouco; retomo quando você pedir.', act: 'Cronômetro pausado · ' + cur.emoji + ' ' + cur.name };
+    }
+    if (has('retom', 'continu')) {
+      if (!t || t.segStart) return { text: t ? cur.name + ' já está em andamento.' : 'Não há nada pausado no momento.' };
+      t.segStart = now;
+      return { text: 'Retomei ' + cur.name + '. Seguimos no seu ritmo.', act: 'Cronômetro retomado · ' + cur.emoji + ' ' + cur.name };
+    }
+    if (has('finaliz', 'encerr', 'termin', 'parar', 'pare')) {
+      if (!t) return { text: 'Não há cronômetro aberto para finalizar.' };
+      const ms = this.finishIn(d, now);
+      return { text: 'Sessão de ' + cur.name + ' guardada: ' + this.fmt(ms) + '. Bom trabalho por hoje.', act: 'Sessão finalizada · ' + cur.emoji + ' ' + cur.name };
+    }
+    if (act && has('exclu', 'apag', 'delet', 'remov')) return { text: 'Excluir é algo que eu sempre confirmo com você. Abri a confirmação para ' + act.name + '.', after: () => this.removeAct(act.id) };
+    if (has('criar', 'crie', 'cria ', 'nova atividade')) {
+      if (act) return { text: act.emoji + ' ' + act.name + ' já faz parte da sua rotina.' };
+      const m = text.match(/atividade\s+(?:de\s+|chamada\s+)?(.+)/i) || text.match(/cri(?:ar|e|a)\s+(.+)/i);
+      let name = m ? m[1].trim().replace(/[.!?]+$/, '').slice(0, 24) : '';
+      if (!name) return { text: 'Claro! Como a nova atividade vai se chamar?' };
+      name = name.charAt(0).toUpperCase() + name.slice(1);
+      const pal = this.K().palette;
+      d.activities.push({ id: 'a' + now.toString(36), name: name, emoji: '🌱', color: pal[d.activities.length % pal.length] });
+      return { text: 'Criei ' + name + ' com um emoji provisório. Você pode trocar o emoji e a cor em “Editar atividade”.', act: 'Atividade criada · 🌱 ' + name };
+    }
+    if (has('inici', 'comec', 'bora', 'start')) {
+      if (!act) return { text: 'Qual atividade você quer começar? Você tem: ' + live.map((a) => a.name).join(', ') + '.' };
+      if (t && t.actId === act.id) { if (t.segStart) return { text: act.name + ' já está em andamento.' }; t.segStart = now; return { text: 'Retomei ' + act.name + '.', act: 'Cronômetro retomado · ' + act.emoji + ' ' + act.name }; }
+      if (t) return { text: cur.name + ' está com o cronômetro aberto, e só uma atividade conta por vez. Abri uma confirmação para você decidir.', after: () => this.start(act.id) };
+      d.timer = { actId: act.id, segStart: now, acc: 0 };
+      return { text: 'Cronômetro de ' + act.name + ' rodando. Estou por aqui se precisar.', act: 'Cronômetro iniciado · ' + act.emoji + ' ' + act.name };
+    }
+    if (has('semana')) return { text: this.sumText(segs, this.weekStart(now), t1, 'nesta semana', byId, act) };
+    if (has('mes ', 'mes?', 'mensal') || q.slice(-3) === 'mes') { const n = new Date(now); return { text: this.sumText(segs, new Date(n.getFullYear(), n.getMonth(), 1).getTime(), t1, 'neste mês', byId, act) }; }
+    if (has('ontem')) return { text: this.sumText(segs, this.addDays(t0, -1), t0, 'ontem', byId, act) };
+    if (act || has('hoje', 'quanto', 'tempo', 'resumo', 'como')) return { text: this.sumText(segs, t0, t1, 'hoje', byId, act) };
+    return { text: 'Posso iniciar, pausar ou finalizar um cronômetro, registrar um tempo que ficou para trás, criar uma atividade e contar como foram o seu dia, a sua semana ou o seu mês.' };
+  }
+
+  bars(segs, buckets, order, showTop) {
+    let max = 0, best = -1;
+    const tots = buckets.map((b, i) => { const t = this.totals(segs, b.from, b.to); if (t.total > max) { max = t.total; best = i; } return t; });
+    const bars = buckets.map((b, i) => {
+      const t = tots[i], hl = i === best && max > 0;
+      return {
+        label: b.label, top: showTop && t.total > 0 ? this.fmt(t.total).replace('min', 'm') : '',
+        h: t.total > 0 ? Math.max(3, t.total / max * 100).toFixed(1) : 0,
+        segs: order.filter((a) => t.by[a.id]).map((a) => ({ f: (t.by[a.id] / 60000).toFixed(2), color: a.color })),
+        lc: hl ? '#f1eefb' : '#a9a7bd', fw: hl ? 800 : 400
+      };
+    });
+    return { bars: bars, best: best, max: max, tots: tots };
+  }
+
+  report(segs, now, d, byId) {
+    const S = this.state, K = this.K(), tab = S.tab, off = S.offset, t0 = this.dayStart(now);
+    let from, to, prevFrom, label, prevWord;
+    if (tab === 'day') {
+      from = this.addDays(t0, off); to = this.addDays(from, 1); prevFrom = this.addDays(from, -1); prevWord = 'Dia anterior';
+      label = off === 0 ? 'Hoje' : off === -1 ? 'Ontem' : this.dstr(from, { weekday: 'short', day: 'numeric', month: 'short' });
+    } else if (tab === 'week') {
+      from = this.addDays(this.weekStart(now), 7 * off); to = this.addDays(from, 7); prevFrom = this.addDays(from, -7); prevWord = 'Semana anterior';
+      label = off === 0 ? 'Esta semana' : this.dstr(from, { day: 'numeric', month: 'short' }) + ' – ' + this.dstr(this.addDays(to, -1), { day: 'numeric', month: 'short' });
+    } else {
+      const n = new Date(now);
+      from = new Date(n.getFullYear(), n.getMonth() + off, 1).getTime(); to = new Date(n.getFullYear(), n.getMonth() + off + 1, 1).getTime();
+      prevFrom = new Date(n.getFullYear(), n.getMonth() + off - 1, 1).getTime(); prevWord = 'Mês anterior';
+      label = this.dstr(from, { month: 'long', year: 'numeric' });
+    }
+    const cur = this.totals(segs, from, to), prev = this.totals(segs, prevFrom, from);
+    const ids = Object.keys(cur.by).filter((id) => byId[id]).sort((a, b) => cur.by[b] - cur.by[a]);
+    let acc = 0; const stops = [];
+    const legend = ids.map((id) => {
+      const a = byId[id], pct = cur.by[id] / cur.total * 100, s = acc; acc += pct;
+      stops.push(a.color + ' ' + s.toFixed(2) + '% ' + acc.toFixed(2) + '%');
+      return { emoji: a.emoji, name: a.name, color: a.color, time: this.fmt(cur.by[id]), pct: Math.round(pct) + '%', w: (cur.by[id] / cur.by[ids[0]] * 100).toFixed(1) };
+    });
+    const order = d.activities;
+    let note = '', c1, c2 = { title: '', sub: '', aria: '', gap: '2px', bars: [] }, hasC2 = false, thirdLabel, thirdValue, thirdNote;
+    if (tab === 'day') {
+      const bk = []; for (let h = 0; h < 24; h++) bk.push({ from: from + h * 3600000, to: from + (h + 1) * 3600000, label: h % 6 === 0 ? h + 'h' : '' });
+      const r = this.bars(segs, bk, order, false);
+      c1 = { title: 'Ao longo do dia', sub: r.best >= 0 ? 'O período mais presente foi por volta das ' + r.best + 'h.' : '', aria: 'Tempo registrado por hora do dia', gap: '3px', bars: r.bars };
+      thirdLabel = 'Momentos registrados'; thirdValue = cur.count ? String(cur.count) : '—'; thirdNote = cur.count ? 'trechos de tempo neste dia' : '';
+    } else if (tab === 'week') {
+      const bk = K.wd.map((w, i) => ({ from: this.addDays(from, i), to: this.addDays(from, i + 1), label: w }));
+      const r = this.bars(segs, bk, order, true);
+      const bestName = r.best >= 0 ? this.dstr(bk[r.best].from, { weekday: 'long' }) : '';
+      c1 = { title: 'Comparação entre os dias', sub: r.best >= 0 ? 'O dia com mais tempo foi ' + bestName + '.' : '', aria: 'Tempo registrado em cada dia da semana, por atividade', gap: '10px', bars: r.bars };
+      thirdLabel = 'Dia mais presente'; thirdValue = r.best >= 0 ? bestName : '—'; thirdNote = r.best >= 0 ? this.fmt(r.max) : '';
+      if (cur.total > 0 && ids.length) {
+        let mo = 0, af = 0;
+        for (let i = 0; i < 7; i++) { const dd = this.addDays(from, i); mo += this.totals(segs, dd + 5 * 3600000, dd + 12 * 3600000).total; af += this.totals(segs, dd + 12 * 3600000, dd + 18 * 3600000).total; }
+        const ni = cur.total - mo - af, part = mo >= af && mo >= ni ? 'pela manhã' : af >= ni ? 'à tarde' : 'à noite', tp = byId[ids[0]];
+        note = 'Você dedicou ' + this.fmt(cur.total) + ' a ' + ids.length + (ids.length === 1 ? ' atividade' : ' atividades') + ' neste período. ' + tp.name + ' foi a mais presente (' + Math.round(cur.by[tp.id] / cur.total * 100) + '%). Seu tempo se concentrou mais ' + part + ', e ' + bestName + ' foi o dia com mais registros.';
+      }
+    } else {
+      const wk = []; let s = this.weekStart(from), i = 1;
+      while (s < to) { const a = Math.max(s, from), b = Math.min(this.addDays(s, 7), to); wk.push({ from: a, to: b, label: 'Sem ' + i + ' · ' + new Date(a).getDate() + '–' + new Date(b - 1).getDate() }); s = this.addDays(s, 7); i++; }
+      const r = this.bars(segs, wk, order, true);
+      c1 = { title: 'Comparação entre semanas', sub: r.best >= 0 ? 'A semana com mais tempo foi a ' + (r.best + 1) + 'ª.' : '', aria: 'Tempo registrado em cada semana do mês, por atividade', gap: '10px', bars: r.bars };
+      const dk = []; for (let x = from; x < to; x = this.addDays(x, 1)) { const n = new Date(x).getDate(); dk.push({ from: x, to: this.addDays(x, 1), label: n === 1 || n % 5 === 0 ? String(n) : '' }); }
+      const r2 = this.bars(segs, dk, order, false);
+      const activeDays = r2.tots.filter((t) => t.total > 0).length;
+      c2 = { title: 'Evolução da rotina', sub: 'Dia a dia ao longo do mês · ' + activeDays + (activeDays === 1 ? ' dia com registro' : ' dias com registros'), aria: 'Tempo registrado em cada dia do mês, por atividade', gap: '3px', bars: r2.bars };
+      hasC2 = true;
+      thirdLabel = 'Semana mais presente'; thirdValue = r.best >= 0 ? (r.best + 1) + 'ª semana' : '—'; thirdNote = r.best >= 0 ? this.fmt(r.max) : '';
+    }
+    const top = ids.length ? byId[ids[0]] : null;
+    return {
+      label: label, noNext: off >= 0, nextOp: off >= 0 ? 0.35 : 1,
+      prev: () => this.setState({ offset: off - 1 }), next: () => { if (off < 0) this.setState({ offset: off + 1 }); },
+      total: this.fmt(cur.total), prevNote: prevWord + ': ' + (prev.total ? this.fmt(prev.total) : 'sem registros'),
+      topName: top ? top.emoji + ' ' + top.name : '—', topTime: top ? this.fmt(cur.by[top.id]) + ' · ' + Math.round(cur.by[top.id] / cur.total * 100) + '% do período' : '',
+      thirdLabel: thirdLabel, thirdValue: thirdValue, thirdNote: thirdNote,
+      empty: cur.total === 0, hasData: cur.total > 0, offerSample: d.sessions.length === 0,
+      sample: d.sessions.some((x) => x.sample),
+      donut: stops.length ? 'conic-gradient(' + stops.join(', ') + ')' : '#2a2e40',
+      donutAria: 'Distribuição do tempo: ' + legend.map((l) => l.name + ' ' + l.pct).join(', '),
+      legend: legend, c1: c1, c2: c2, hasC2: hasC2, note: note, hasNote: !!note
+    };
+  }
+
+  renderVals() {
+    const S = this.state, d = S.data, K = this.K(), now = Date.now();
+    const accent = this.props.accent ?? '#b3a4e0';
+    const segs = this.segs(now), t0 = this.dayStart(now), t1 = this.addDays(t0, 1);
+    const today = this.totals(segs, t0, t1);
+    const byId = {}; d.activities.forEach((a) => { byId[a.id] = a; });
+    const live = d.activities.filter((a) => !a.archived);
+    const tm = d.timer && byId[d.timer.actId] ? d.timer : null;
+    const tmMs = tm ? tm.acc + (tm.segStart ? now - tm.segStart : 0) : 0;
+    const sel = S.selId && byId[S.selId] && !byId[S.selId].archived ? byId[S.selId] : null;
+    let view = d.onboarded ? S.view : 'onboard';
+    if (view === 'activity' && !sel) view = 'home';
+    const go = (v) => () => this.setState({ view: v, selId: null });
+    const navItem = (v) => ({ bg: view === v ? '#2c3048' : 'transparent', fg: view === v ? '#f1eefb' : '#a9a7bd', cur: view === v ? 'page' : 'false' });
+
+    const m = this.avatarMap(d.avatar);
+    const av = { bg: d.avatar.bg, s3: this.shadow(m, 3), s5: this.shadow(m, 5), s14: this.shadow(m, 14) };
+    const setAv = (k, v) => () => this.update((x) => { x.avatar[k] = v; });
+    const sw = (k, list, names) => list.map((c, i) => ({ label: '', aria: names + ' ' + (i + 1), on: d.avatar[k] === c, bg: c, fg: '#1b1a2a', bd: d.avatar[k] === c ? '#f1eefb' : 'transparent', pick: setAv(k, c) }));
+    const tx = (k, list) => list.map((o) => ({ label: o[1], aria: o[1], on: d.avatar[k] === o[0], bg: d.avatar[k] === o[0] ? '#2f3350' : '#1a1c2a', fg: d.avatar[k] === o[0] ? '#f1eefb' : '#b7b5c9', bd: d.avatar[k] === o[0] ? accent : '#2c3048', pick: setAv(k, o[0]) }));
+    const groups = [
+      { label: 'Tom de pele', opts: sw('skin', K.skin, 'Tom de pele') },
+      { label: 'Cabelo', opts: tx('hair', K.hair) },
+      { label: 'Cor do cabelo', opts: sw('hairColor', K.hairColor, 'Cor do cabelo') },
+      { label: 'Expressão', opts: tx('face', K.face) },
+      { label: 'Roupa', opts: tx('cloth', K.cloth) },
+      { label: 'Cor da roupa', opts: sw('clothColor', K.palette, 'Cor da roupa') },
+      { label: 'Acessório', opts: tx('acc', K.acc) },
+      { label: 'Detalhe', opts: tx('extra', K.extra) },
+      { label: 'Fundo', opts: sw('bg', K.bg, 'Fundo') }
+    ];
+    const pickOf = (l) => l[Math.floor(Math.random() * l.length)];
+    const onboard = view === 'onboard';
+
+    const hr = new Date(now).getHours();
+    const hi = hr >= 5 && hr < 12 ? 'Bom dia' : hr >= 12 && hr < 18 ? 'Boa tarde' : 'Boa noite';
+    const greetSub = hr >= 5 && hr < 12 ? 'um passo de cada vez' : hr >= 12 && hr < 18 ? 'siga no seu ritmo' : 'hora de desacelerar';
+    const goalMs = d.goalMin * 60000, pct = Math.min(100, today.total / goalMs * 100);
+    let topId = null; Object.keys(today.by).forEach((id) => { if (byId[id] && (!topId || today.by[id] > today.by[topId])) topId = id; });
+    const topA = topId ? byId[topId] : null;
+    const maxToday = topId ? today.by[topId] : 0;
+
+    const dayKeys = {}; segs.forEach((s) => { dayKeys[this.dayStart(s.start)] = 1; });
+    const nDays = Object.keys(dayKeys).length;
+    const journeyDay = Math.max(1, Math.round((t0 - this.dayStart(d.since)) / 86400000) + 1);
+    const week7 = []; let w7n = 0;
+    for (let i = 6; i >= 0; i--) { const f = this.addDays(t0, -i), has = this.totals(segs, f, this.addDays(f, 1)).total > 0; if (has) w7n++; week7.push({ l: K.wd[(new Date(f).getDay() + 6) % 7], bg: has ? accent : '#2a2e40' }); }
+
+    const acts = live.map((a) => {
+      const ms = today.by[a.id] || 0, on = tm && tm.actId === a.id;
+      const status = on ? (tm.segStart ? '● em andamento' : 'pausada') : '';
+      return { emoji: a.emoji, name: a.name, color: a.color, tint: a.color + '2e', time: this.fmt(ms), w: maxToday ? (ms / maxToday * 100).toFixed(1) : 0,
+        bd: on ? a.color : 'transparent', status: status, aria: a.name + ', ' + this.fmt(ms) + ' hoje' + (on ? ', ' + status.replace('● ', '') : ''),
+        open: () => this.setState({ view: 'activity', selId: a.id }) };
+    });
+
+    let selV = { records: [] };
+    if (sel) {
+      const on = tm && tm.actId === sel.id, running = on && !!tm.segStart, paused = on && !tm.segStart;
+      const recs = segs.filter((s) => s.actId === sel.id && s.end > t0 && s.start < t1).slice(-6).reverse()
+        .map((s) => ({ range: this.hm(Math.max(s.start, t0)) + ' – ' + this.hm(s.end), dur: this.fmt(Math.min(s.end, t1) - Math.max(s.start, t0)) }));
+      selV = {
+        emoji: sel.emoji, name: sel.name, color: sel.color, tint: sel.color + '2e',
+        status: running ? 'Em andamento' : paused ? 'Pausado' : 'Pronto quando você estiver', dotClass: running ? 'pulse' : '',
+        clock: this.clock(on ? tmMs : 0), canStart: !on, canPause: running, canResume: paused, canFinish: on,
+        hint: on ? 'Pode navegar à vontade ou fechar a página: o tempo continua guardado.' : (tm ? byId[tm.actId].name + ' está com o cronômetro aberto. Só uma atividade conta por vez.' : 'Toque em Iniciar para começar a contar o tempo desta atividade.'),
+        start: () => this.start(sel.id), edit: () => this.openForm(sel),
+        today: this.fmt(today.by[sel.id] || 0),
+        week: this.fmt(this.totals(segs, this.weekStart(now), t1).by[sel.id] || 0),
+        all: this.fmt(this.totals(segs, 0, t1).by[sel.id] || 0),
+        records: recs, noRecords: recs.length === 0
+      };
+    }
+
+    const f = S.form; let formV = { emojis: [], colors: [] };
+    if (f) {
+      const setF = (o) => this.setState({ form: Object.assign({}, this.state.form, o) });
+      formV = {
+        title: f.mode === 'edit' ? 'Editar atividade' : 'Nova atividade', isEdit: f.mode === 'edit',
+        name: f.name, emoji: f.emoji, tint: f.color + '2e', err: f.err, nameBd: f.err ? '#f0b5a8' : '#3a3f5a',
+        onName: (e) => setF({ name: e.target.value, err: false }),
+        onEmoji: (e) => setF({ emoji: e.target.value.trim().slice(0, 16) }),
+        emojis: K.emojis.map((ch) => ({ ch: ch, aria: 'Emoji ' + ch, on: f.emoji === ch, bd: f.emoji === ch ? accent : 'transparent', pick: () => setF({ emoji: ch }) })),
+        colors: K.palette.map((c, i) => ({ c: c, aria: 'Cor ' + K.colorNames[i], on: f.color === c, bd: f.color === c ? '#f1eefb' : 'transparent', pick: () => setF({ color: c }) })),
+        cancel: () => this.setState({ form: null }), save: () => this.saveForm(), remove: () => this.removeAct(f.id)
+      };
+    }
+    const c = S.confirm;
+    const nm = (d.name || '').trim();
+    const chat = (d.chat && d.chat.length ? d.chat : [{ who: 'pio', text: 'Oi' + (nm ? ', ' + nm : '') + '! Eu sou o Pio. Posso cuidar dos cronômetros, registrar um tempo que ficou para trás e contar como anda a sua rotina — sem pressa e sem cobrança.' }]).slice(-10);
+    const chipL = [];
+    if (tm) { chipL.push(tm.segStart ? 'Pausar' : 'Retomar'); chipL.push('Finalizar'); } else if (live[0]) chipL.push('Começar ' + live[0].name);
+    chipL.push('Como foi minha semana?');
+    if (live[1]) chipL.push('Registrar 30 min de ' + live[1].name + ' ontem');
+    chipL.push('Quanto tempo hoje?');
+    const pio = {
+      s3: this.birdShadow(3, accent), s4: this.birdShadow(4, accent), s6: this.birdShadow(6, accent),
+      msgs: chat.map((x) => ({ text: x.text, act: x.act || '', hasAct: !!x.act, j: x.who === 'me' ? 'flex-end' : 'flex-start', bg: x.who === 'me' ? '#3a3f66' : '#272b40', r: x.who === 'me' ? '18px 18px 6px 18px' : '18px 18px 18px 6px' })),
+      chips: chipL.map((l) => ({ label: l, pick: () => this.ask(l) })),
+      draft: S.draft || '', onDraft: (e) => this.setState({ draft: e.target.value }),
+      send: (e) => { if (e && e.preventDefault) e.preventDefault(); this.ask(this.state.draft); }
+    };
+
+    return {
+      accent: accent, av: av, groups: groups,
+      isAgent: view === 'agent', goAgent: go('agent'), pio: pio,
+      showApp: !onboard, isEditor: onboard || view === 'avatar', isHome: view === 'home', isActivity: view === 'activity', isReports: view === 'reports',
+      nav: { home: navItem('home'), reports: navItem('reports'), avatar: navItem('avatar'), agent: navItem('agent') },
+      goHome: go('home'), goReports: go('reports'), goAvatar: go('avatar'),
+      journeyShort: nm ? nm + ' · dia ' + journeyDay : 'dia ' + journeyDay + ' da jornada',
+      editor: onboard
+        ? { title: 'Boas-vindas ao seu ninho', sub: 'Antes de começar, crie o personagem que vai acompanhar a sua jornada. Sem pressa — dá para mudar tudo depois.', cta: 'Começar minha jornada',
+            done: () => { this.update((x) => { x.onboarded = true; x.since = Date.now(); }, { view: 'home' }); this.say('Tudo pronto. Que bom ter você aqui.'); } }
+        : { title: 'Seu avatar', sub: 'Mude o visual sempre que quiser. As alterações são salvas automaticamente.', cta: 'Concluir', done: go('home') },
+      userName: d.name || '', onUserName: (e) => { const v = e.target.value.slice(0, 24); this.update((x) => { x.name = v; }); },
+      shuffle: () => this.update((x) => { x.avatar = { skin: pickOf(K.skin), hair: pickOf(K.hair)[0], hairColor: pickOf(K.hairColor), face: pickOf(K.face)[0], cloth: pickOf(K.cloth)[0], clothColor: pickOf(K.palette), acc: pickOf(K.acc)[0], extra: pickOf(K.extra)[0], bg: pickOf(K.bg) }; }),
+      showNowBar: !!tm && !onboard && !(view === 'activity' && sel && sel.id === tm.actId),
+      now: tm ? { emoji: byId[tm.actId].emoji, name: byId[tm.actId].name, color: byId[tm.actId].color, status: tm.segStart ? 'em andamento' : 'pausado', dotClass: tm.segStart ? 'pulse' : '', clock: this.clock(tmMs), open: () => this.setState({ view: 'activity', selId: tm.actId }) } : {},
+      greeting: hi + (nm ? ', ' + nm : ''), greetSub: greetSub,
+      dateLine: this.dstr(now, { weekday: 'long', day: 'numeric', month: 'long' }),
+      ring: { bg: 'conic-gradient(' + accent + ' ' + pct.toFixed(1) + '%, #2a2e40 0)', pct: Math.round(pct) + '%', aria: 'Progresso do dia: ' + Math.round(pct) + '% da intenção' },
+      todayTotal: this.fmt(today.total), goalLabel: this.fmt(goalMs),
+      goalDown: () => this.update((x) => { x.goalMin = Math.max(30, x.goalMin - 30); }),
+      goalUp: () => this.update((x) => { x.goalMin = Math.min(960, x.goalMin + 30); }),
+      top: topA ? { emoji: topA.emoji, name: topA.name, time: this.fmt(maxToday), tint: topA.color + '2e' } : { emoji: '🌙', name: 'Ainda em branco', time: 'O dia é seu — comece quando quiser.', tint: '#2a2e45' },
+      journey: nDays === 0 ? 'Sua jornada começa aqui' : nDays === 1 ? '1 dia com registros' : nDays + ' dias com registros',
+      week7: week7, week7Aria: 'Últimos 7 dias: ' + w7n + ' com registros',
+      acts: acts, noActs: acts.length === 0, newAct: () => this.openForm(null),
+      sel: selV, pause: () => this.pause(), resume: () => this.resume(), finish: () => this.finish(),
+      tabs: [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']].map((t) => ({ label: t[1], on: S.tab === t[0], bg: S.tab === t[0] ? '#2f3350' : 'transparent', fg: S.tab === t[0] ? '#f1eefb' : '#a9a7bd', pick: () => this.setState({ tab: t[0], offset: 0 }) })),
+      rep: view === 'reports' ? this.report(segs, now, d, byId) : { legend: [], c1: { bars: [] }, c2: { bars: [] } },
+      loadSample: () => this.loadSample(),
+      clearSample: () => { this.update((x) => { x.sessions = x.sessions.filter((s) => !s.sample); }); this.say('Exemplos removidos.'); },
+      hasForm: !!f, form: formV,
+      hasConfirm: !!c, confirm: c ? { title: c.title, body: c.body, yesLabel: c.yesLabel, noLabel: c.noLabel, yes: c.yes, no: () => this.setState({ confirm: null }) } : {},
+      hasToast: !!S.toast, toast: S.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>
