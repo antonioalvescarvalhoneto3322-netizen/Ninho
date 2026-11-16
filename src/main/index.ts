@@ -5,6 +5,9 @@ import * as store from './store'
 import { askPio } from './agent'
 import { testMail } from './mail'
 
+// datas e horários dos campos seguem o formato brasileiro (dia/mês, 24h)
+app.commandLine.appendSwitch('lang', 'pt-BR')
+
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
