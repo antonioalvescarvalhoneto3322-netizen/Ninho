@@ -1,6 +1,7 @@
 import type { Activity, Session, Tab, Timer } from './types'
 
 export const HOUR = 3600000
+const p2 = (n: number) => (n < 10 ? '0' : '') + n
 export const WEEKDAYS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
 
 export function dayStart(ts: number): number {
@@ -10,6 +11,11 @@ export function dayStart(ts: number): number {
 export function addDays(ts: number, n: number): number {
   const d = new Date(ts)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime()
+}
+/** Chave do dia no horário local: AAAA-MM-DD. */
+export function dayKey(ts: number): string {
+  const d = new Date(ts)
+  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())
 }
 export function weekStart(ts: number): number {
   return addDays(ts, -((new Date(ts).getDay() + 6) % 7))
@@ -25,7 +31,6 @@ export function fmt(ms: number): string {
   const h = Math.floor(m / 60)
   return h ? h + 'h' + (m % 60 ? ' ' + (m % 60) + 'min' : '') : m + 'min'
 }
-const p2 = (n: number) => (n < 10 ? '0' : '') + n
 export function clock(ms: number): string {
   const s = Math.floor(ms / 1000)
   return p2(Math.floor(s / 3600)) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60)
@@ -38,12 +43,12 @@ export function dstr(ts: number, o: Intl.DateTimeFormatOptions): string {
   return new Date(ts).toLocaleDateString('pt-BR', o)
 }
 
-export type Seg = { actId: string; start: number; end: number }
+export type Seg = { actId: string; start: number; end: number; itemId?: number | null }
 
 /** Sessões guardadas mais o trecho que está rodando agora. */
 export function liveSegs(sessions: Session[], timer: Timer, now: number): Seg[] {
   const out: Seg[] = sessions.slice()
-  if (timer && timer.segStart) out.push({ actId: timer.actId, start: timer.segStart, end: now })
+  if (timer && timer.segStart) out.push({ actId: timer.actId, start: timer.segStart, end: now, itemId: timer.itemId ?? null })
   return out
 }
 
@@ -62,6 +67,13 @@ export function totals(segs: Seg[], from: number, to: number) {
     }
   }
   return { by, total, count }
+}
+
+/** Tempo cronometrado em um item da rotina. */
+export function itemMs(segs: Seg[], itemId: number): number {
+  let ms = 0
+  for (const s of segs) if (s.itemId === itemId) ms += s.end - s.start
+  return ms
 }
 
 export function timerMs(timer: Timer, now: number): number {

@@ -3,8 +3,10 @@ export type Avatar = {
   cloth: string; clothColor: string; acc: string; extra: string; bg: string
 }
 export type Activity = { id: string; name: string; emoji: string; color: string; archived: boolean }
-export type Session = { id: number; actId: string; start: number; end: number; manual: boolean }
-export type Timer = { actId: string; segStart: number | null; acc: number } | null
+export type Session = { id: number; actId: string; start: number; end: number; manual: boolean; itemId: number | null }
+export type Timer = { actId: string; segStart: number | null; acc: number; itemId?: number | null } | null
+/** Um item da rotina de um dia. `day` é AAAA-MM-DD, ou 'template' para a rotina padrão. */
+export type RoutineItem = { id: number; day: string; actId: string; note: string; atMin: number | null; planMin: number; done: boolean }
 export type CalEvent = {
   id: number; title: string; start: number; end: number; notes: string
   remindMin: number | null; notified: boolean; google: boolean
@@ -42,6 +44,7 @@ export type AppState = {
   activities: Activity[]
   sessions: Session[]
   timer: Timer
+  routine: RoutineItem[]
   events: CalEvent[]
   alarms: Alarm[]
   chat: ChatMsg[]

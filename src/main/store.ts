@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { app, safeStorage } from 'electron'
 import { join } from 'node:path'
-import type { Activity, Alarm, AppState, Avatar, CalEvent, Card, ChatMsg, Profile, Session, Timer } from '../shared/types'
+import type { Activity, Alarm, AppState, Avatar, CalEvent, Card, ChatMsg, Profile, RoutineItem, Session, Timer } from '../shared/types'
+import { dayKey } from '../shared/time'
 import { DEFAULT_AVATAR, PALETTE } from '../shared/pixel'
 import { findClaude } from './claude'
 
@@ -24,6 +25,8 @@ export function openStore(file = join(app.getPath('userData'), 'ninho.db')) {
     CREATE TABLE IF NOT EXISTS alarms (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, at INTEGER NOT NULL, fired INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, cards TEXT NOT NULL DEFAULT '[]', ts INTEGER NOT NULL);
   `)
+  db.exec("CREATE TABLE IF NOT EXISTS routine (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, act_id TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', at_min INTEGER, plan_min INTEGER NOT NULL DEFAULT 30, done INTEGER NOT NULL DEFAULT 0)")
+  if (!all('PRAGMA table_info(sessions)').some((c) => c.name === 'item_id')) db.exec('ALTER TABLE sessions ADD COLUMN item_id INTEGER')
   if (!all('PRAGMA table_info(events)').some((c) => c.name === 'google_id')) db.exec('ALTER TABLE events ADD COLUMN google_id TEXT')
   if (!kv<Profile | null>('profile', null)) {
     setKv('profile', { name: '', onboarded: false, since: Date.now(), goalMin: 240 })
@@ -61,7 +64,8 @@ export const mailConf = () => kv<MailConf>('mail', { host: 'imap.gmail.com', por
 export const model = () => { const m = kv<string>('model', DEFAULT_MODEL); return /^(sonnet|opus|haiku|fable)$/.test(m) ? m : DEFAULT_MODEL }
 
 const toAct = (r: Row): Activity => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, archived: !!r.archived })
-const toSession = (r: Row): Session => ({ id: r.id, actId: r.act_id, start: r.start, end: r.end, manual: !!r.manual })
+const toSession = (r: Row): Session => ({ id: r.id, actId: r.act_id, start: r.start, end: r.end, manual: !!r.manual, itemId: r.item_id ?? null })
+const toRoutine = (r: Row): RoutineItem => ({ id: r.id, day: r.day, actId: r.act_id, note: r.note, atMin: r.at_min, planMin: r.plan_min, done: !!r.done })
 const toEvent = (r: Row): CalEvent => ({ id: r.id, title: r.title, start: r.start, end: r.end, notes: r.notes, remindMin: r.remind_min, notified: !!r.notified, google: !!r.google_id })
 const toAlarm = (r: Row): Alarm => ({ id: r.id, label: r.label, at: r.at, fired: !!r.fired })
 const toChat = (r: Row): ChatMsg => ({ id: r.id, who: r.who, text: r.text, cards: JSON.parse(r.cards), ts: r.ts })
@@ -82,6 +86,8 @@ export function getState(): AppState {
     activities: activities(),
     sessions: sessions(),
     timer: timer(),
+    // rotina de ontem em diante, mais a rotina padrão
+    routine: routine().filter((r) => r.day === 'template' || r.day >= dayKey(Date.now() - 86400000)),
     // compromissos de ontem em diante; o histórico antigo continua no banco
     events: events(Date.now() - 86400000),
     alarms: alarms().filter((a) => !a.fired),
@@ -131,30 +137,30 @@ export function archiveActivity(id: string) {
 }
 
 // ---------- cronômetro ----------
-export function addSession(actId: string, start: number, end: number, manual = false) {
+export function addSession(actId: string, start: number, end: number, manual = false, itemId: number | null = null) {
   if (end - start < 1000) return
-  run('INSERT INTO sessions (act_id, start, end, manual) VALUES (?, ?, ?, ?)', actId, Math.round(start), Math.round(end), manual ? 1 : 0)
+  run('INSERT INTO sessions (act_id, start, end, manual, item_id) VALUES (?, ?, ?, ?, ?)', actId, Math.round(start), Math.round(end), manual ? 1 : 0, itemId)
 }
 /** Só uma atividade conta por vez. Devolve a atividade em conflito, se houver. */
-export function startTimer(actId: string, finishCurrent = false): { ok: boolean; conflict?: Activity } {
+export function startTimer(actId: string, finishCurrent = false, itemId: number | null = null): { ok: boolean; conflict?: Activity } {
   const acts = activities()
   if (!acts.some((a) => a.id === actId && !a.archived)) throw new Error('Atividade não encontrada.')
   const t = timer()
-  if (t && t.actId === actId) { resumeTimer(); return { ok: true } }
+  if (t && t.actId === actId && (t.itemId ?? null) === itemId) { resumeTimer(); return { ok: true } }
   if (t) {
     const cur = acts.find((a) => a.id === t.actId)
     if (cur && !finishCurrent) return { ok: false, conflict: cur }
     finishTimer()
   }
-  setKv('timer', { actId, segStart: Date.now(), acc: 0 })
+  setKv('timer', { actId, segStart: Date.now(), acc: 0, itemId })
   return { ok: true }
 }
 export function pauseTimer(): boolean {
   const t = timer()
   if (!t || !t.segStart) return false
   const now = Date.now()
-  addSession(t.actId, t.segStart, now)
-  setKv('timer', { actId: t.actId, segStart: null, acc: t.acc + (now - t.segStart) })
+  addSession(t.actId, t.segStart, now, false, t.itemId ?? null)
+  setKv('timer', { ...t, segStart: null, acc: t.acc + (now - t.segStart) })
   return true
 }
 export function resumeTimer(): boolean {
@@ -169,9 +175,36 @@ export function finishTimer(): number {
   if (!t) return -1
   const now = Date.now()
   let ms = t.acc
-  if (t.segStart) { ms += now - t.segStart; addSession(t.actId, t.segStart, now) }
+  if (t.segStart) { ms += now - t.segStart; addSession(t.actId, t.segStart, now, false, t.itemId ?? null) }
   setKv('timer', null)
   return ms
+}
+
+// ---------- rotina do dia ----------
+export const routine = (day?: string) => (day ? all('SELECT * FROM routine WHERE day = ?', day) : all('SELECT * FROM routine')).map(toRoutine)
+  .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.atMin ?? 9999) - (b.atMin ?? 9999) || a.id - b.id))
+const validDay = (d: unknown): d is string => d === 'template' || (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+export function addRoutine(r: { day: string; actId: string; note?: string; atMin?: number | null; planMin?: number }): RoutineItem {
+  if (!validDay(r.day)) throw new Error('Dia inválido.')
+  if (!activities().some((a) => a.id === r.actId && !a.archived)) throw new Error('Escolha uma atividade.')
+  const at = typeof r.atMin === 'number' && r.atMin >= 0 && r.atMin < 1440 ? Math.round(r.atMin) : null
+  const plan = Math.max(5, Math.min(720, Math.round(r.planMin ?? 30)))
+  const res = run('INSERT INTO routine (day, act_id, note, at_min, plan_min) VALUES (?, ?, ?, ?, ?)', r.day, r.actId, (r.note || '').trim().slice(0, 120), at, plan)
+  return toRoutine(all('SELECT * FROM routine WHERE id = ?', Number(res.lastInsertRowid))[0])
+}
+export const setRoutineDone = (id: number, done: boolean) => { run('UPDATE routine SET done = ? WHERE id = ?', done ? 1 : 0, id) }
+export function deleteRoutine(id: number) {
+  const t = timer()
+  if (t && t.itemId === id) finishTimer()
+  run('DELETE FROM routine WHERE id = ?', id)
+}
+/** Copia os itens de um dia (ou da rotina padrão) para outro. Com `replace`, o destino é esvaziado antes. */
+export function copyRoutine(from: string, to: string, replace = false): number {
+  if (!validDay(from) || !validDay(to) || from === to) throw new Error('Dia inválido.')
+  const items = routine(from)
+  if (replace) run('DELETE FROM routine WHERE day = ?', to)
+  for (const i of items) run('INSERT INTO routine (day, act_id, note, at_min, plan_min) VALUES (?, ?, ?, ?, ?)', to, i.actId, i.note, i.atMin, i.planMin)
+  return items.length
 }
 
 // ---------- agenda e alarmes ----------

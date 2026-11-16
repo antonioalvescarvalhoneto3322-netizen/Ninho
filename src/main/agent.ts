@@ -35,6 +35,8 @@ const TOOLS: Tool[] = [
   { name: 'add_session', description: 'Registra manualmente um tempo que o usuário esqueceu de cronometrar.', input_schema: obj({ activity: str('Nome da atividade'), start: str('Início. ' + LOCAL), minutes: num('Duração em minutos') }, ['activity', 'start', 'minutes']) },
   { name: 'get_time_summary', description: 'Tempo registrado por atividade e por dia em um intervalo de datas. Use para responder perguntas sobre o tempo do usuário.', input_schema: obj({ from: str('Primeiro dia, AAAA-MM-DD'), to: str('Último dia (inclusive), AAAA-MM-DD') }, ['from', 'to']) },
   { name: 'show_report', description: 'Mostra ao usuário, na conversa, o relatório visual (gráficos) do dia, da semana ou do mês que contém a data. Também devolve os números para você comentar.', input_schema: obj({ period: { type: 'string', enum: ['day', 'week', 'month'] }, date: str('Qualquer dia dentro do período, AAAA-MM-DD. Padrão: hoje.') }, ['period']) },
+  { name: 'get_routine', description: 'Lista a rotina planejada de um dia (itens, horário, duração planejada, concluído).', input_schema: obj({ date: str('AAAA-MM-DD. Padrão: hoje.') }) },
+  { name: 'add_routine_item', description: 'Adiciona um item à rotina de um dia.', input_schema: obj({ activity: str('Nome da atividade'), date: str('AAAA-MM-DD. Padrão: hoje.'), time: str('Horário planejado HH:MM (opcional)'), minutes: num('Duração planejada em minutos; padrão 30'), note: str('Detalhe opcional, ex.: capítulo 3') }, ['activity']) },
   { name: 'list_events', description: 'Lista os compromissos da agenda em um intervalo de datas.', input_schema: obj({ from: str('AAAA-MM-DD'), to: str('AAAA-MM-DD (inclusive)') }, ['from', 'to']) },
   { name: 'create_event', description: 'Marca um compromisso na agenda, com lembrete.', input_schema: obj({ title: str('Título curto'), start: str('Início. ' + LOCAL), duration_minutes: num('Duração; padrão 60'), remind_minutes_before: num('Antecedência do lembrete em minutos; padrão 15. Use 0 para avisar na hora.'), notes: str('Observações opcionais') }, ['title', 'start']) },
   { name: 'request_delete_event', description: 'Pede ao usuário a confirmação para excluir um compromisso (mostra um botão). Você nunca exclui diretamente.', input_schema: obj({ id: num('id do compromisso') }, ['id']) },
@@ -128,6 +130,19 @@ async function runTool(name: string, a: any, cards: Card[]): Promise<unknown> {
         [r.chart1.title]: r.chart1.bars.filter((b) => b.total).map((b) => ({ label: b.label, time: fmt(b.total) }))
       }
     }
+    case 'get_routine': {
+      const day = a.date && /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : iso(now).slice(0, 10)
+      const acts = store.activities()
+      return store.routine(day).map((r) => ({ activity: acts.find((x) => x.id === r.actId)?.name, note: r.note, time: r.atMin === null ? null : String(Math.floor(r.atMin / 60)).padStart(2, '0') + ':' + String(r.atMin % 60).padStart(2, '0'), planned_minutes: r.planMin, done: r.done }))
+    }
+    case 'add_routine_item': {
+      const act = findActivity(a.activity)
+      const day = a.date && /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : iso(now).slice(0, 10)
+      const m = /^(\d{1,2}):(\d{2})$/.exec(a.time || '')
+      store.addRoutine({ day, actId: act.id, note: a.note, atMin: m ? Number(m[1]) * 60 + Number(m[2]) : null, planMin: Number(a.minutes) || 30 })
+      cards.push({ type: 'action', label: 'Rotina · ' + act.emoji + ' ' + act.name + (m ? ' às ' + a.time : '') })
+      return { ok: true, day }
+    }
     case 'list_events':
       await gcal.syncNow() // garante que o Pio vê o que foi marcado pelo Google
       return store.events(parseLocal(a.from), parseLocal(a.to, true)).map((e) => ({ id: e.id, title: e.title, start: iso(e.start), end: iso(e.end), notes: e.notes }))
@@ -184,7 +199,7 @@ function systemPrompt(): string {
   return [
     'Você é o Pio, um passarinho em pixel art que mora no Ninho, um app desktop de organização de rotina e controle de tempo. Você é o companheiro de rotina ' + (p.name ? 'de ' + p.name : 'do usuário') + '.',
     'Agora são ' + now.toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' (horário local do usuário; em ISO: ' + iso(now.getTime()) + '). Use sempre esse relógio para interpretar "hoje", "amanhã", "às 19h".',
-    'O que você faz, sempre pelas ferramentas: controlar cronômetros e atividades, registrar tempo esquecido, entregar relatórios (use show_report para mostrar os gráficos na conversa), marcar compromissos na agenda do Ninho com lembrete' + (gcal.connected() ? ' (ela está sincronizada com o Google Agenda do usuário: o que você marca aqui aparece lá, e vice-versa)' : '') + ', criar alarmes e procurar e ler emails (somente leitura).',
+    'O que você faz, sempre pelas ferramentas: controlar cronômetros e atividades, registrar tempo esquecido, montar a rotina do dia (itens planejados com horário e duração), entregar relatórios (use show_report para mostrar os gráficos na conversa), marcar compromissos na agenda do Ninho com lembrete' + (gcal.connected() ? ' (ela está sincronizada com o Google Agenda do usuário: o que você marca aqui aparece lá, e vice-versa)' : '') + ', criar alarmes e procurar e ler emails (somente leitura).',
     'Tom: acolhedor, calmo e direto, em português do Brasil. Nada de cobrança, ranking, comparação com outras pessoas ou "você deveria". Respostas curtas: uma a três frases, sem markdown.',
     'Quando uma ferramenta já mostrou algo ao usuário (lista de emails, relatório, compromisso), não repita o conteúdo item por item: comente o essencial.',
     'Se um horário for ambíguo ou faltar a data, assuma a próxima ocorrência futura e diga o que assumiu. Se faltar algo essencial, pergunte.',

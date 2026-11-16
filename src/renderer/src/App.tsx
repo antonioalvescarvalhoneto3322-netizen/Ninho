@@ -5,6 +5,7 @@ import { AvatarPix, Icon, type Confirm, type Ctx, type View } from './ui'
 import { Home } from './Home'
 import { ActivityView } from './ActivityView'
 import { Reports } from './Reports'
+import { Routine } from './Routine'
 import { Agenda } from './Agenda'
 import { Pio } from './Pio'
 import { AvatarEditor } from './AvatarEditor'
@@ -12,7 +13,7 @@ import { Settings } from './Settings'
 import { ActivityForm } from './ActivityForm'
 
 const NAV: [View, string, string][] = [
-  ['home', 'Início', 'home'], ['reports', 'Relatórios', 'chart'], ['agenda', 'Agenda', 'calendar'],
+  ['home', 'Início', 'home'], ['routine', 'Rotina', 'list'], ['reports', 'Relatórios', 'chart'], ['agenda', 'Agenda', 'calendar'],
   ['pio', 'Pio', 'chat'], ['avatar', 'Avatar', 'user'], ['settings', 'Ajustes', 'gear']
 ]
 
@@ -81,17 +82,17 @@ export function App() {
 
   const byId = Object.fromEntries(st.activities.map((a) => [a.id, a]))
   const tAct = st.timer ? byId[st.timer.actId] : null
-  const startActivity = (a: Activity) => {
-    if (st.timer && tAct && tAct.id !== a.id) {
+  const startActivity = (a: Activity, itemId?: number) => {
+    if (st.timer && tAct && (tAct.id !== a.id || (st.timer.itemId ?? null) !== (itemId ?? null))) {
       setConfirm({
         title: 'Uma atividade por vez',
         body: tAct.emoji + ' ' + tAct.name + ' ainda está com o cronômetro aberto. Quer finalizar essa sessão e começar ' + a.name + '?',
         yes: 'Finalizar e iniciar', no: 'Continuar em ' + tAct.name,
-        onYes: () => { act('startTimer', { actId: a.id, finishCurrent: true }); say('Sessão de ' + tAct.name + ' guardada. Boa ' + a.name + '!') }
+        onYes: () => { act('startTimer', { actId: a.id, finishCurrent: true, itemId }); say('Sessão de ' + tAct.name + ' guardada. Boa ' + a.name + '!') }
       })
       return
     }
-    act('startTimer', { actId: a.id })
+    act('startTimer', { actId: a.id, itemId })
     say(a.emoji + ' ' + a.name + ' iniciada. No seu ritmo.')
   }
 
@@ -134,6 +135,7 @@ export function App() {
           )}
           {cur === 'home' && <Home ctx={ctx} />}
           {cur === 'activity' && sel && <ActivityView ctx={ctx} a={sel} />}
+          {cur === 'routine' && <Routine ctx={ctx} />}
           {cur === 'reports' && <Reports ctx={ctx} />}
           {cur === 'agenda' && <Agenda ctx={ctx} />}
           {cur === 'pio' && <Pio ctx={ctx} />}

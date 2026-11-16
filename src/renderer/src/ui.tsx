@@ -4,7 +4,7 @@ import { avatarPixels, birdPixels, type Px } from '../../shared/pixel'
 
 declare global { interface Window { ninho: NinhoApi } }
 
-export type View = 'home' | 'activity' | 'reports' | 'agenda' | 'pio' | 'avatar' | 'settings'
+export type View = 'home' | 'routine' | 'activity' | 'reports' | 'agenda' | 'pio' | 'avatar' | 'settings'
 export type Confirm = { title: string; body: string; yes: string; no: string; onYes: () => void }
 export type Ctx = {
   st: AppState
@@ -16,7 +16,7 @@ export type Ctx = {
   say: (text: string) => void
   confirm: (c: Confirm) => void
   editActivity: (a: Activity | null) => void
-  startActivity: (a: Activity) => void
+  startActivity: (a: Activity, itemId?: number) => void
 }
 
 function Pixels({ px, w, h, size, bg, label, radius = 0 }: { px: Px[]; w: number; h: number; size: number; bg?: string; label?: string; radius?: number }) {
@@ -40,6 +40,7 @@ export function Bird({ size }: { size: number }) {
 const paths: Record<string, ReactNode> = {
   home: <><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></>,
   chart: <><path d="M5 20V11" /><path d="M12 20V5" /><path d="M19 20v-6" /></>,
+  list: <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" /></>,
   calendar: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8 3v4M16 3v4" /></>,
   chat: <path d="M4 5h16v11H9l-5 4z" />,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
