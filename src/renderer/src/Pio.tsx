@@ -85,9 +85,9 @@ export function Pio({ ctx }: { ctx: Ctx }) {
         {st.chat.length > 0 && <button className="btn" onClick={() => ctx.confirm({ title: 'Limpar a conversa?', body: 'As mensagens somem; compromissos, alarmes e registros continuam.', yes: 'Limpar', no: 'Manter', onYes: () => ctx.act('clearChat') })}>Limpar conversa</button>}
       </header>
 
-      {!st.settings.hasApiKey && (
+      {!st.settings.claude.found && (
         <div className="note row wrap between">
-          <span>Para o Pio responder, falta conectar a chave da API em Ajustes.</span>
+          <span>Não encontrei o Claude Code neste computador. O Pio precisa dele para responder.</span>
           <button className="btn" onClick={() => ctx.go('settings')}>Abrir Ajustes</button>
         </div>
       )}

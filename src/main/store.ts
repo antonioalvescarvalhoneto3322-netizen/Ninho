@@ -3,6 +3,7 @@ import { app, safeStorage } from 'electron'
 import { join } from 'node:path'
 import type { Activity, Alarm, AppState, Avatar, CalEvent, Card, ChatMsg, Profile, Session, Timer } from '../shared/types'
 import { DEFAULT_AVATAR, PALETTE } from '../shared/pixel'
+import { findClaude } from './claude'
 
 /** Banco SQLite local: fonte única de verdade do app. */
 let db: DatabaseSync
@@ -52,10 +53,12 @@ export function secret(k: string): string {
   try { return s.enc ? safeStorage.decryptString(Buffer.from(s.data, 'base64')) : s.data } catch { return '' }
 }
 
-export const DEFAULT_MODEL = 'claude-opus-5-5'
+export const DEFAULT_MODEL = 'sonnet'
+export const claudePath = () => kv<string>('claudePath', '')
 export type MailConf = { host: string; port: number; user: string }
 export const mailConf = () => kv<MailConf>('mail', { host: 'imap.gmail.com', port: 993, user: '' })
-export const model = () => kv<string>('model', DEFAULT_MODEL)
+// versões antigas guardavam o nome completo de um modelo da API; agora vale o apelido do Claude Code
+export const model = () => { const m = kv<string>('model', DEFAULT_MODEL); return /^(sonnet|opus|haiku|fable)$/.test(m) ? m : DEFAULT_MODEL }
 
 const toAct = (r: Row): Activity => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, archived: !!r.archived })
 const toSession = (r: Row): Session => ({ id: r.id, actId: r.act_id, start: r.start, end: r.end, manual: !!r.manual })
@@ -84,7 +87,7 @@ export function getState(): AppState {
     alarms: alarms().filter((a) => !a.fired),
     chat: chat(),
     settings: {
-      hasApiKey: !!secret('apiKey'), model: model(), mail: { ...m, hasPass: !!secret('mailPass') },
+      claude: { path: claudePath(), found: findClaude(claudePath()) }, model: model(), mail: { ...m, hasPass: !!secret('mailPass') },
       google: { clientId: kv('gClientId', ''), hasSecret: !!secret('gClientSecret'), connected: !!secret('gRefresh'), ...gcalStatus() },
       usage: usage()
     }
@@ -266,6 +269,9 @@ export function dueNotices(now: number): { title: string; body: string }[] {
   return out
 }
 
+/** Remove a chave de API guardada por versões anteriores: o Pio não a usa mais. */
+export const dropLegacy = () => { run("DELETE FROM kv WHERE k = 'apiKey'") }
+
 // ---------- conversa ----------
 export function addChat(who: 'me' | 'pio', text: string, cards: Card[] = []): ChatMsg {
   const ts = Date.now()
@@ -278,10 +284,10 @@ export function updateChatCards(id: number, cards: Card[]) {
 export const clearChat = () => { run('DELETE FROM chat') }
 
 // ---------- ajustes ----------
-export function setSettings(s: { apiKey?: string; model?: string; mailHost?: string; mailPort?: number; mailUser?: string; mailPass?: string; gClientId?: string; gClientSecret?: string }) {
+export function setSettings(s: { claudePath?: string; model?: string; mailHost?: string; mailPort?: number; mailUser?: string; mailPass?: string; gClientId?: string; gClientSecret?: string }) {
   if (typeof s.gClientId === 'string') setKv('gClientId', s.gClientId.trim())
   if (typeof s.gClientSecret === 'string') setSecret('gClientSecret', s.gClientSecret.trim())
-  if (typeof s.apiKey === 'string') setSecret('apiKey', s.apiKey.trim())
+  if (typeof s.claudePath === 'string') setKv('claudePath', s.claudePath.trim())
   if (typeof s.model === 'string' && s.model.trim()) setKv('model', s.model.trim())
   if (typeof s.mailPass === 'string') setSecret('mailPass', s.mailPass.replace(/\s+/g, ''))
   const m = mailConf()

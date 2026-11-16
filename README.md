@@ -8,7 +8,7 @@ Aplicativo desktop de organização de rotina e controle de tempo, com o **Pio**
 - Avatar em pixel art.
 - Pio: controla cronômetros, entrega relatórios na conversa, marca compromissos, cria alarmes e procura nos seus emails.
 
-Tudo fica guardado em um banco SQLite local, na pasta de dados do usuário. Nada vai para servidor próprio; só as conversas com o Pio passam pela API da Anthropic.
+Tudo fica guardado em um banco SQLite local, na pasta de dados do usuário. Nada vai para servidor próprio; só as conversas com o Pio passam pela Anthropic, através do Claude Code.
 
 ## Rodar
 
@@ -32,18 +32,31 @@ O instalador sai na pasta `release/`.
 
 ## Configurar o Pio
 
-Abra **Ajustes** dentro do app.
+O Pio roda pelo **Claude Code** instalado no seu computador, com o login da sua assinatura do Claude. Não há chave de API nem cobrança à parte: o uso conta no limite do seu plano.
 
-1. **Chave da API**: crie uma em console.anthropic.com e cole em "Agente Pio". O uso é cobrado na sua conta da API. O modelo pode ser trocado ali mesmo.
-2. **Email** (opcional): o Pio lê a caixa de entrada por IMAP, somente leitura. No Gmail, ative a verificação em duas etapas e crie uma "senha de app" em myaccount.google.com/apppasswords. Use essa senha, não a senha normal.
+1. Instale o Claude Code (o do terminal) e confirme que o comando `claude` abre.
+2. Dentro dele, use `/login` e entre com a sua conta.
+3. Abra o Ninho. Em **Ajustes** aparece se o Claude Code foi encontrado; se ele estiver em uma pasta fora do comum, informe o caminho ali.
 
-3. **Google Agenda** (opcional): veja a seção abaixo.
+Outros ajustes opcionais:
 
-A chave e as senhas são cifradas pelo cofre do sistema operacional quando ele está disponível.
+- **Modelo**: Sonnet (padrão), Haiku ou Opus. Modelos menores gastam menos do limite do plano.
+- **Email**: o Pio lê a caixa de entrada por IMAP, somente leitura. No Gmail, ative a verificação em duas etapas e crie uma "senha de app" em myaccount.google.com/apppasswords. Use essa senha, não a senha normal.
+- **Google Agenda**: veja a seção abaixo.
 
-### Quanto o Pio custa
+As senhas são cifradas pelo cofre do sistema operacional quando ele está disponível.
 
-Cada mensagem ao Pio consome tokens da sua conta da API da Anthropic, cobrados por uso. Só o Pio consome: cronômetro, relatórios, agenda e alarmes pelos botões são locais e gratuitos. Em **Ajustes** há um contador de tokens do mês. Para gastar menos, escolha o modelo Haiku ali mesmo e use "Limpar conversa" de vez em quando, porque as últimas mensagens seguem junto a cada pergunta.
+### O que o Pio consome
+
+Só as mensagens ao Pio consomem do seu plano; cronômetro, relatórios, agenda e alarmes pelos botões são locais. Em **Ajustes** há um contador de tokens do mês. Cada mensagem leva junto as instruções e a lista de ferramentas do Pio, então mesmo um pedido curto usa alguns milhares de tokens de entrada.
+
+Se existir uma variável `ANTHROPIC_API_KEY` no sistema, o Ninho a ignora ao chamar o Claude Code, para o uso não ser cobrado da API.
+
+Este modo serve para uso pessoal, na sua máquina, com a sua conta. A Anthropic não permite oferecer o login do claude.ai em produtos distribuídos a outras pessoas sem aprovação.
+
+### Como funciona por dentro
+
+A cada mensagem, o Ninho executa `claude -p` com um prompt de sistema próprio e sem as ferramentas de arquivo e terminal do Claude Code. As ferramentas do Pio são oferecidas por um servidor MCP local, que só aceita conexões do próprio computador, com um token novo a cada abertura do app.
 
 ## Sincronizar com o Google Agenda
 
@@ -94,7 +107,8 @@ src/
     types.ts
   main/       processo principal do Electron
     store.ts    banco SQLite e todas as ações
-    agent.ts    o Pio: ferramentas e laço de conversa
+    agent.ts    o Pio: ferramentas, servidor MCP local e chamada ao Claude Code
+    claude.ts   localiza o Claude Code instalado
     mail.ts     busca e leitura por IMAP
     gcal.ts     sincronização com o Google Agenda
     index.ts    janela, bandeja, lembretes, canal com a interface

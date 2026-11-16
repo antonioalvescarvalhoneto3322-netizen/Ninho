@@ -2,14 +2,14 @@ import { useState } from 'react'
 import type { Ctx } from './ui'
 
 const MODELS: [string, string][] = [
-  ['claude-opus-5-5', 'Opus 5.5 — mais capaz'],
-  ['claude-sonnet-5-5', 'Sonnet 5.5 — equilíbrio'],
-  ['claude-haiku-5-5', 'Haiku 5.5 — mais rápido e econômico']
+  ['sonnet', 'Sonnet — equilíbrio (recomendado)'],
+  ['haiku', 'Haiku — mais rápido, gasta menos do plano'],
+  ['opus', 'Opus — mais capaz, gasta mais do plano']
 ]
 
 export function Settings({ ctx }: { ctx: Ctx }) {
   const s = ctx.st.settings
-  const [apiKey, setApiKey] = useState('')
+  const [cPath, setCPath] = useState(s.claude.path)
   const [host, setHost] = useState(s.mail.host)
   const [port, setPort] = useState(String(s.mail.port))
   const [user, setUser] = useState(s.mail.user)
@@ -33,7 +33,6 @@ export function Settings({ ctx }: { ctx: Ctx }) {
     setGBusy(false)
   }
 
-  const saveKey = async () => { await ctx.act('setSettings', { apiKey }); setApiKey(''); ctx.say(apiKey.trim() ? 'Chave guardada.' : 'Chave removida.') }
   const saveMail = async () => {
     await ctx.act('setSettings', { mailHost: host, mailPort: Number(port) || 993, mailUser: user, ...(pass ? { mailPass: pass } : {}) })
     setPass('')
@@ -47,31 +46,36 @@ export function Settings({ ctx }: { ctx: Ctx }) {
     <section className="col fade" style={{ gap: 20 }}>
       <header className="col" style={{ gap: 6 }}>
         <h1>Ajustes</h1>
-        <p className="muted">Tudo fica guardado só neste computador. Chave e senha são cifradas pelo cofre do sistema.</p>
+        <p className="muted">Tudo fica guardado só neste computador. As senhas são cifradas pelo cofre do sistema.</p>
       </header>
 
       <div className="card col">
         <h2>Agente Pio</h2>
-        <p className="small muted">O Pio usa a API da Anthropic. Crie uma chave em console.anthropic.com e cole aqui. O uso é cobrado na sua conta da API.</p>
+        <p className="small muted">
+          O Pio usa o Claude Code instalado neste computador, com o login da sua assinatura do Claude. Não há chave de API nem cobrança à parte:
+          o uso conta no limite do seu plano. Se ainda não fez login, abra o terminal, rode “claude” e use /login.
+        </p>
+        <div className="row small" role="status">
+          <span className="dot" style={{ background: s.claude.found ? '#9cc5a1' : 'var(--danger)' }} />
+          <span className="grow" style={{ overflowWrap: 'anywhere' }}>{s.claude.found ? 'Claude Code encontrado em ' + s.claude.found : 'Claude Code não encontrado. Instale-o ou informe o caminho abaixo.'}</span>
+        </div>
         <div className="field">
-          <label className="label" htmlFor="apiKey">Chave da API {s.hasApiKey && <span style={{ color: '#c9e3cc' }}>· conectada</span>}</label>
+          <label className="label" htmlFor="claudePath">Caminho do Claude Code (opcional)</label>
           <div className="row wrap">
-            <input id="apiKey" className="grow" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={s.hasApiKey ? '•••••••• (cole outra para trocar)' : 'sk-ant-…'} autoComplete="off" />
-            <button className="btn primary" disabled={!apiKey.trim()} onClick={saveKey}>Guardar</button>
-            {s.hasApiKey && <button className="btn danger" onClick={async () => { await ctx.act('setSettings', { apiKey: '' }); setApiKey(''); ctx.say('Chave removida.') }}>Remover</button>}
+            <input id="claudePath" className="grow" value={cPath} onChange={(e) => setCPath(e.target.value)} placeholder="Deixe vazio para localizar sozinho" autoComplete="off" />
+            <button className="btn" disabled={cPath.trim() === s.claude.path} onClick={() => ctx.act('setSettings', { claudePath: cPath })}>Guardar</button>
           </div>
         </div>
         <label className="field">
           <span className="label">Modelo</span>
           <select value={s.model} onChange={(e) => ctx.act('setSettings', { model: e.target.value })}>
             {MODELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            {!MODELS.some(([v]) => v === s.model) && <option value={s.model}>{s.model}</option>}
           </select>
         </label>
         <div className="inner col" style={{ gap: 4 }}>
-          <div className="label">Consumo do Pio neste mês</div>
-          <div className="num"><b>{nf(s.usage.input + s.usage.output)}</b> tokens em {nf(s.usage.requests)} {s.usage.requests === 1 ? 'chamada' : 'chamadas'} <span className="muted">· {nf(s.usage.input)} de entrada, {nf(s.usage.output)} de saída</span></div>
-          <div className="small muted">Só o Pio consome tokens; cronômetro, relatórios, agenda e alarmes pelos botões são gratuitos. Uma pergunta pode gerar mais de uma chamada. O valor cobrado aparece no console da Anthropic.</div>
+          <div className="label">Uso do Pio neste mês</div>
+          <div className="num"><b>{nf(s.usage.input + s.usage.output)}</b> tokens em {nf(s.usage.requests)} {s.usage.requests === 1 ? 'mensagem' : 'mensagens'} <span className="muted">· {nf(s.usage.input)} de entrada, {nf(s.usage.output)} de saída</span></div>
+          <div className="small muted">Só o Pio consome do seu plano; cronômetro, relatórios, agenda e alarmes pelos botões não consomem nada. Modelos menores gastam menos do limite.</div>
         </div>
       </div>
 

@@ -30,7 +30,7 @@ export type ChatMsg = { id: number; who: 'me' | 'pio'; text: string; cards: Card
 
 export type Profile = { name: string; onboarded: boolean; since: number; goalMin: number }
 export type Settings = {
-  hasApiKey: boolean
+  claude: { path: string; found: string }
   model: string
   mail: { host: string; port: number; user: string; hasPass: boolean }
   google: { clientId: string; hasSecret: boolean; connected: boolean; lastSync: number; error: string }

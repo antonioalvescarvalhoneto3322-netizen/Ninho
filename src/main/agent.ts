@@ -1,17 +1,25 @@
-import Anthropic from '@anthropic-ai/sdk'
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { randomBytes } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app } from 'electron'
 import type { Activity, Card, Tab } from '../shared/types'
 import { addDays, buildReport, dayStart, fmt, liveSegs, totals } from '../shared/time'
 import * as store from './store'
 import { mailReady, readMail, searchMail } from './mail'
 import * as gcal from './gcal'
+import { findClaude } from './claude'
 
 /**
- * Pio: o agente do Ninho. O modelo decide qual ferramenta chamar; cada ferramenta
- * usa as mesmas funções do banco que os botões do app, então as regras
- * (uma atividade por vez, arquivar em vez de apagar) valem para os dois.
+ * Pio: o agente do Ninho. Ele roda pelo Claude Code instalado no computador, com o login
+ * da assinatura do usuário (sem chave de API). O Ninho oferece as ferramentas por um
+ * servidor MCP local; cada ferramenta usa as mesmas funções do banco que os botões do app,
+ * então as regras (uma atividade por vez, arquivar em vez de apagar) valem para os dois.
  */
 
-type Tool = Anthropic.Tool
+type Tool = { name: string; description: string; input_schema: { type: 'object'; properties: Record<string, unknown>; required: string[] } }
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object' as const, properties, required })
 const str = (description: string) => ({ type: 'string', description })
 const num = (description: string) => ({ type: 'number', description })
@@ -37,9 +45,6 @@ const TOOLS: Tool[] = [
   { name: 'search_email', description: 'Procura mensagens na caixa de entrada (somente leitura) e mostra a lista ao usuário. Os filtros são combinados com E; para "ou", faça mais de uma busca. Os termos são trechos de texto.', input_schema: obj({ from: str('Trecho do remetente (nome ou endereço), ex.: indeed'), subject: str('Trecho do assunto'), text: str('Trecho que aparece em qualquer parte da mensagem'), since_days: num('Quantos dias para trás; padrão 30'), unread_only: { type: 'boolean' }, limit: num('Máximo de mensagens; padrão 15'), title: str('Título curto para a lista mostrada ao usuário') }) },
   { name: 'read_email', description: 'Lê o texto de uma mensagem pelo uid devolvido por search_email.', input_schema: obj({ uid: num('uid da mensagem') }, ['uid']) }
 ]
-
-// a lista de ferramentas é igual em toda mensagem: marcada para cache, sai mais barata nas chamadas seguintes
-const CACHED_TOOLS: Tool[] = TOOLS.map((t, i) => (i === TOOLS.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t))
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
 function findActivity(name: string): Activity {
@@ -189,50 +194,116 @@ function systemPrompt(): string {
   ].join('\n')
 }
 
+// ---------- servidor MCP local: é por ele que o Claude Code chama as ferramentas ----------
+let mcp: { port: number; token: string } | null = null
+let runCards: Card[] | null = null // só existe enquanto uma conversa está em andamento
+
+async function rpc(m: any): Promise<object | null> {
+  if (!m || m.id === undefined || m.id === null) return null // notificação: sem resposta
+  const ok = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result })
+  const text = (t: string, isError = false) => ok({ content: [{ type: 'text', text: t }], isError })
+  switch (m.method) {
+    case 'initialize':
+      return ok({ protocolVersion: m.params?.protocolVersion || '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'ninho', version: app.getVersion() } })
+    case 'ping':
+      return ok({})
+    case 'tools/list':
+      return ok({ tools: TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema })) })
+    case 'tools/call':
+      if (!runCards) return text('Nenhuma conversa em andamento.', true)
+      try { return text(JSON.stringify(await runTool(String(m.params?.name), m.params?.arguments || {}, runCards))) }
+      catch (e: any) { return text(String(e?.message || e), true) }
+  }
+  return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found' } }
+}
+
+function startMcp(): Promise<{ port: number; token: string }> {
+  if (mcp) return Promise.resolve(mcp)
+  const token = randomBytes(24).toString('hex')
+  return new Promise((resolve, reject) => {
+    const srv = createServer((req, res) => {
+      if (req.method !== 'POST' || req.url !== '/mcp') { res.writeHead(405).end(); return }
+      if (req.headers.authorization !== 'Bearer ' + token) { res.writeHead(401).end(); return }
+      let body = ''
+      req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy() })
+      req.on('end', async () => {
+        let msg: any
+        try { msg = JSON.parse(body) } catch { res.writeHead(400).end(); return }
+        const out: object[] = []
+        for (const m of Array.isArray(msg) ? msg : [msg]) { const r = await rpc(m); if (r) out.push(r) }
+        if (!out.length) { res.writeHead(202).end(); return }
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(Array.isArray(msg) ? out : out[0]))
+      })
+    })
+    srv.on('error', reject)
+    // só aceita conexões deste computador, e só com o token desta execução
+    srv.listen(0, '127.0.0.1', () => { mcp = { port: (srv.address() as AddressInfo).port, token }; resolve(mcp) })
+  })
+}
+
+function runClaude(bin: string, args: string[], input: string): Promise<{ code: number | null; out: string; err: string }> {
+  return new Promise((resolve) => {
+    const env = { ...process.env }
+    // com uma chave de API no ambiente, o Claude Code cobraria da API em vez de usar a assinatura
+    delete env.ANTHROPIC_API_KEY
+    delete env.ANTHROPIC_AUTH_TOKEN
+    const cwd = join(app.getPath('userData'), 'pio')
+    const shell = /\.cmd$/i.test(bin) // instalação por npm no Windows
+    const q = (a: string) => (shell ? '"' + a.replace(/"/g, '') + '"' : a)
+    const child = spawn(q(bin), args.map(q), { cwd, env, shell, windowsHide: true })
+    let out = '', err = ''
+    const timer = setTimeout(() => { err += '\ntimeout'; child.kill() }, 180000)
+    child.stdout.on('data', (c) => { out += c })
+    child.stderr.on('data', (c) => { err += c })
+    child.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out, err: err + String(e.message) }) })
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err }) })
+    child.stdin.on('error', () => {})
+    child.stdin.end(input)
+  })
+}
+
 export async function askPio(text: string): Promise<{ text: string; cards: Card[] }> {
-  const apiKey = store.secret('apiKey')
-  if (!apiKey) return { text: 'Para eu funcionar de verdade, preciso de uma chave da API da Anthropic. Abra Ajustes e cole a sua chave em “Agente Pio”.', cards: [] }
+  const bin = findClaude(store.claudePath())
+  if (!bin) return { text: 'Não encontrei o Claude Code neste computador. Instale-o, faça login com a sua conta e, se ele estiver em uma pasta diferente, informe o caminho em Ajustes.', cards: [] }
 
-  const client = new Anthropic({ apiKey })
-  // contexto: as últimas mensagens da conversa (a pergunta atual já está gravada)
-  const messages: Anthropic.MessageParam[] = []
-  for (const m of store.chat(14)) {
-    const role = m.who === 'me' ? 'user' : 'assistant'
-    const content = m.text || '(sem texto)'
-    const last = messages[messages.length - 1]
-    if (last && last.role === role) last.content = last.content + '\n' + content
-    else messages.push({ role, content })
-  }
-  while (messages.length && messages[0].role !== 'user') messages.shift()
-  if (!messages.length) messages.push({ role: 'user', content: text })
+  const { port, token } = await startMcp()
+  const dir = join(app.getPath('userData'), 'pio')
+  mkdirSync(dir, { recursive: true })
+  const sysFile = join(dir, 'system.txt'), mcpFile = join(dir, 'mcp.json')
+  writeFileSync(sysFile, systemPrompt())
+  writeFileSync(mcpFile, JSON.stringify({ mcpServers: { ninho: { type: 'http', url: 'http://127.0.0.1:' + port + '/mcp', headers: { Authorization: 'Bearer ' + token } } } }), { mode: 0o600 })
 
+  // contexto: as últimas mensagens da conversa (a pergunta atual já está gravada e é a última)
+  const history = store.chat(13).slice(0, -1).map((m) => (m.who === 'me' ? 'Usuário: ' : 'Pio: ') + (m.text || '(sem texto)'))
+  const input = (history.length ? 'Conversa até aqui:\n' + history.join('\n') + '\n\n' : '') + 'Mensagem atual do usuário:\n' + text
+
+  const args = [
+    '-p', '--output-format', 'json', '--model', store.model(),
+    '--system-prompt-file', sysFile, '--mcp-config', mcpFile, '--strict-mcp-config',
+    '--allowedTools', 'mcp__ninho', '--tools', '',            // só as ferramentas do Ninho; nada de arquivos ou terminal
+    '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence'
+  ]
   const cards: Card[] = []
-  try {
-    for (let step = 0; step < 8; step++) {
-      const res = await client.messages.create({ model: store.model(), max_tokens: 1500, system: systemPrompt(), tools: CACHED_TOOLS, messages })
-      const u = res.usage
-      store.addUsage(u.input_tokens + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), u.output_tokens)
-      const reply = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('\n').trim()
-      if (res.stop_reason !== 'tool_use') return { text: reply || 'Feito.', cards }
-      messages.push({ role: 'assistant', content: res.content })
-      const results: Anthropic.ToolResultBlockParam[] = []
-      for (const b of res.content) {
-        if (b.type !== 'tool_use') continue
-        try {
-          results.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(await runTool(b.name, b.input, cards)) })
-        } catch (e: any) {
-          results.push({ type: 'tool_result', tool_use_id: b.id, is_error: true, content: String(e?.message || e) })
-        }
-      }
-      messages.push({ role: 'user', content: results })
-    }
-    return { text: 'Fiz o que consegui até aqui, mas o pedido ficou longo demais. Pode dividir em partes?', cards }
-  } catch (e: any) {
-    const status = e?.status
-    const hint = status === 401 ? 'A chave da API parece inválida. Confira em Ajustes.'
-      : status === 404 ? 'O modelo escolhido em Ajustes não está disponível para a sua chave.'
-      : status === 429 ? 'O limite de uso da API foi atingido por agora. Tente de novo em instantes.'
-      : 'Não consegui falar com o serviço de IA agora (' + String(e?.message || e).slice(0, 140) + ').'
-    return { text: hint, cards }
+  runCards = cards
+  let r: { code: number | null; out: string; err: string }
+  try { r = await runClaude(bin, args, input) } finally { runCards = null }
+
+  let res: any = null
+  for (const line of r.out.split('\n').reverse()) {
+    try { const j = JSON.parse(line); if (j && j.type === 'result') { res = j; break } } catch { /* linha que não é JSON */ }
   }
+  if (res?.usage) {
+    const u = res.usage
+    store.addUsage((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), u.output_tokens || 0)
+  }
+  if (res && !res.is_error && typeof res.result === 'string') return { text: res.result.trim() || 'Feito.', cards }
+
+  const detail = String(res?.result || r.err || r.out || '').trim()
+  const hint = /log ?in|authenticat|oauth|credential|api key|unauthorized|401/i.test(detail)
+    ? 'O Claude Code não está conectado à sua conta. Abra o terminal, rode “claude”, use /login e tente de novo.'
+    : /limit|quota|429/i.test(detail) ? 'O limite de uso do seu plano foi atingido por agora. Tente de novo mais tarde.'
+    : /timeout/.test(r.err) ? 'O Claude Code demorou demais para responder. Tente de novo.'
+    : 'Não consegui falar com o Claude Code agora' + (detail ? ' (' + detail.slice(0, 160) + ').' : '.')
+  return { text: hint, cards }
 }

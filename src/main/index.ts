@@ -148,6 +148,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.setAppUserModelId('app.ninho.desktop')
     store.openStore()
+    store.dropLegacy()
     registerIpc()
     createWindow()
     createTray()
