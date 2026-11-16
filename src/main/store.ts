@@ -23,6 +23,7 @@ export function openStore(file = join(app.getPath('userData'), 'ninho.db')) {
     CREATE TABLE IF NOT EXISTS alarms (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, at INTEGER NOT NULL, fired INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, cards TEXT NOT NULL DEFAULT '[]', ts INTEGER NOT NULL);
   `)
+  if (!all('PRAGMA table_info(events)').some((c) => c.name === 'google_id')) db.exec('ALTER TABLE events ADD COLUMN google_id TEXT')
   if (!kv<Profile | null>('profile', null)) {
     setKv('profile', { name: '', onboarded: false, since: Date.now(), goalMin: 240 })
     setKv('avatar', DEFAULT_AVATAR)
@@ -58,7 +59,7 @@ export const model = () => kv<string>('model', DEFAULT_MODEL)
 
 const toAct = (r: Row): Activity => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, archived: !!r.archived })
 const toSession = (r: Row): Session => ({ id: r.id, actId: r.act_id, start: r.start, end: r.end, manual: !!r.manual })
-const toEvent = (r: Row): CalEvent => ({ id: r.id, title: r.title, start: r.start, end: r.end, notes: r.notes, remindMin: r.remind_min, notified: !!r.notified })
+const toEvent = (r: Row): CalEvent => ({ id: r.id, title: r.title, start: r.start, end: r.end, notes: r.notes, remindMin: r.remind_min, notified: !!r.notified, google: !!r.google_id })
 const toAlarm = (r: Row): Alarm => ({ id: r.id, label: r.label, at: r.at, fired: !!r.fired })
 const toChat = (r: Row): ChatMsg => ({ id: r.id, who: r.who, text: r.text, cards: JSON.parse(r.cards), ts: r.ts })
 
@@ -82,7 +83,11 @@ export function getState(): AppState {
     events: events(Date.now() - 86400000),
     alarms: alarms().filter((a) => !a.fired),
     chat: chat(),
-    settings: { hasApiKey: !!secret('apiKey'), model: model(), mail: { ...m, hasPass: !!secret('mailPass') } }
+    settings: {
+      hasApiKey: !!secret('apiKey'), model: model(), mail: { ...m, hasPass: !!secret('mailPass') },
+      google: { clientId: kv('gClientId', ''), hasSecret: !!secret('gClientSecret'), connected: !!secret('gRefresh'), ...gcalStatus() },
+      usage: usage()
+    }
   }
 }
 
@@ -174,9 +179,70 @@ export function addEvent(e: { title: string; start: number; end?: number; notes?
   const end = e.end && e.end > e.start ? e.end : e.start + 3600000
   const remind = e.remindMin === null ? null : Math.max(0, Math.min(10080, e.remindMin ?? 15))
   const r = run('INSERT INTO events (title, start, end, notes, remind_min) VALUES (?, ?, ?, ?, ?)', title, e.start, end, (e.notes || '').slice(0, 500), remind)
+  eventsHook()
   return toEvent(all('SELECT * FROM events WHERE id = ?', Number(r.lastInsertRowid))[0])
 }
-export const deleteEvent = (id: number) => { run('DELETE FROM events WHERE id = ?', id) }
+export function deleteEvent(id: number) {
+  const row = all('SELECT google_id FROM events WHERE id = ?', id)[0]
+  // se o compromisso também existe no Google, a exclusão entra na fila da sincronização
+  if (row?.google_id) setKv('gcalDeletes', [...gcalDeletes(), row.google_id])
+  run('DELETE FROM events WHERE id = ?', id)
+  eventsHook()
+}
+
+// ---------- Google Agenda (dados; a conversa com o Google fica em gcal.ts) ----------
+let eventsHook: () => void = () => {}
+export const setEventsHook = (fn: () => void) => { eventsHook = fn }
+export const gcalDeletes = () => kv<string[]>('gcalDeletes', [])
+export const setGcalDeletes = (ids: string[]) => setKv('gcalDeletes', ids)
+export const gcalStatus = () => kv<{ lastSync: number; error: string }>('gcalStatus', { lastSync: 0, error: '' })
+export const setGcalStatus = (s: { lastSync: number; error: string }) => setKv('gcalStatus', s)
+export const googleCreds = () => ({ clientId: kv('gClientId', ''), clientSecret: secret('gClientSecret'), refresh: secret('gRefresh') })
+export const setGoogleRefresh = (token: string) => setSecret('gRefresh', token)
+export const unsyncedEvents = (now: number) => all('SELECT * FROM events WHERE google_id IS NULL AND end > ? ORDER BY start', now).map(toEvent)
+export const setGoogleId = (id: number, gid: string) => { run('UPDATE events SET google_id = ? WHERE id = ?', gid, id) }
+/** Ao desconectar, os compromissos ficam no Ninho, só deixam de estar ligados ao Google. */
+export function unlinkGoogle() {
+  run('UPDATE events SET google_id = NULL')
+  setKv('gcalDeletes', [])
+  setSecret('gRefresh', '')
+  setGcalStatus({ lastSync: 0, error: '' })
+}
+export type RemoteEvent = { id: string; title: string; start: number; end: number; notes: string; remindMin: number | null }
+/** Traz para o banco o que está no Google dentro de [from, to): cria, atualiza e remove. */
+export function applyRemote(remote: RemoteEvent[], from: number, to: number, now: number) {
+  const seen = new Set<string>()
+  for (const r of remote) {
+    seen.add(r.id)
+    const title = r.title.slice(0, 120), notes = r.notes.slice(0, 500)
+    const past = r.remindMin !== null && r.start - r.remindMin * 60000 <= now ? 1 : 0
+    const cur = all('SELECT * FROM events WHERE google_id = ?', r.id)[0]
+    if (cur) {
+      if (cur.title === title && cur.start === r.start && cur.end === r.end && cur.notes === notes && cur.remind_min === r.remindMin) continue
+      const moved = cur.start !== r.start || cur.remind_min !== r.remindMin
+      run('UPDATE events SET title = ?, start = ?, end = ?, notes = ?, remind_min = ?, notified = ? WHERE id = ?', title, r.start, r.end, notes, r.remindMin, moved ? past : cur.notified, cur.id)
+      continue
+    }
+    // um compromisso local igual (mesmo título e horário) é ligado em vez de duplicado
+    const twin = all('SELECT id FROM events WHERE google_id IS NULL AND title = ? AND start = ?', title, r.start)[0]
+    if (twin) { run('UPDATE events SET google_id = ? WHERE id = ?', r.id, twin.id); continue }
+    run('INSERT INTO events (title, start, end, notes, remind_min, notified, google_id) VALUES (?, ?, ?, ?, ?, ?, ?)', title, r.start, r.end, notes, r.remindMin, past, r.id)
+  }
+  for (const row of all('SELECT id, google_id FROM events WHERE google_id IS NOT NULL AND start >= ? AND start < ?', from, to)) {
+    if (!seen.has(row.google_id)) run('DELETE FROM events WHERE id = ?', row.id)
+  }
+}
+
+// ---------- consumo do Pio ----------
+const monthKey = () => new Date().toISOString().slice(0, 7)
+export function usage() {
+  const u = kv('usage', { month: monthKey(), input: 0, output: 0, requests: 0 })
+  return u.month === monthKey() ? u : { month: monthKey(), input: 0, output: 0, requests: 0 }
+}
+export function addUsage(input: number, output: number) {
+  const u = usage()
+  setKv('usage', { month: u.month, input: u.input + input, output: u.output + output, requests: u.requests + 1 })
+}
 export function addAlarm(a: { label?: string; at: number }): Alarm {
   if (!Number.isFinite(a.at)) throw new Error('Horário inválido.')
   const r = run('INSERT INTO alarms (label, at) VALUES (?, ?)', (a.label || 'Alarme').trim().slice(0, 120) || 'Alarme', a.at)
@@ -212,7 +278,9 @@ export function updateChatCards(id: number, cards: Card[]) {
 export const clearChat = () => { run('DELETE FROM chat') }
 
 // ---------- ajustes ----------
-export function setSettings(s: { apiKey?: string; model?: string; mailHost?: string; mailPort?: number; mailUser?: string; mailPass?: string }) {
+export function setSettings(s: { apiKey?: string; model?: string; mailHost?: string; mailPort?: number; mailUser?: string; mailPass?: string; gClientId?: string; gClientSecret?: string }) {
+  if (typeof s.gClientId === 'string') setKv('gClientId', s.gClientId.trim())
+  if (typeof s.gClientSecret === 'string') setSecret('gClientSecret', s.gClientSecret.trim())
   if (typeof s.apiKey === 'string') setSecret('apiKey', s.apiKey.trim())
   if (typeof s.model === 'string' && s.model.trim()) setKv('model', s.model.trim())
   if (typeof s.mailPass === 'string') setSecret('mailPass', s.mailPass.replace(/\s+/g, ''))

@@ -3,6 +3,7 @@ import type { Activity, Card, Tab } from '../shared/types'
 import { addDays, buildReport, dayStart, fmt, liveSegs, totals } from '../shared/time'
 import * as store from './store'
 import { mailReady, readMail, searchMail } from './mail'
+import * as gcal from './gcal'
 
 /**
  * Pio: o agente do Ninho. O modelo decide qual ferramenta chamar; cada ferramenta
@@ -36,6 +37,9 @@ const TOOLS: Tool[] = [
   { name: 'search_email', description: 'Procura mensagens na caixa de entrada (somente leitura) e mostra a lista ao usuário. Os filtros são combinados com E; para "ou", faça mais de uma busca. Os termos são trechos de texto.', input_schema: obj({ from: str('Trecho do remetente (nome ou endereço), ex.: indeed'), subject: str('Trecho do assunto'), text: str('Trecho que aparece em qualquer parte da mensagem'), since_days: num('Quantos dias para trás; padrão 30'), unread_only: { type: 'boolean' }, limit: num('Máximo de mensagens; padrão 15'), title: str('Título curto para a lista mostrada ao usuário') }) },
   { name: 'read_email', description: 'Lê o texto de uma mensagem pelo uid devolvido por search_email.', input_schema: obj({ uid: num('uid da mensagem') }, ['uid']) }
 ]
+
+// a lista de ferramentas é igual em toda mensagem: marcada para cache, sai mais barata nas chamadas seguintes
+const CACHED_TOOLS: Tool[] = TOOLS.map((t, i) => (i === TOOLS.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t))
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
 function findActivity(name: string): Activity {
@@ -120,6 +124,7 @@ async function runTool(name: string, a: any, cards: Card[]): Promise<unknown> {
       }
     }
     case 'list_events':
+      await gcal.syncNow() // garante que o Pio vê o que foi marcado pelo Google
       return store.events(parseLocal(a.from), parseLocal(a.to, true)).map((e) => ({ id: e.id, title: e.title, start: iso(e.start), end: iso(e.end), notes: e.notes }))
     case 'create_event': {
       const start = parseLocal(a.start)
@@ -174,7 +179,7 @@ function systemPrompt(): string {
   return [
     'Você é o Pio, um passarinho em pixel art que mora no Ninho, um app desktop de organização de rotina e controle de tempo. Você é o companheiro de rotina ' + (p.name ? 'de ' + p.name : 'do usuário') + '.',
     'Agora são ' + now.toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' (horário local do usuário; em ISO: ' + iso(now.getTime()) + '). Use sempre esse relógio para interpretar "hoje", "amanhã", "às 19h".',
-    'O que você faz, sempre pelas ferramentas: controlar cronômetros e atividades, registrar tempo esquecido, entregar relatórios (use show_report para mostrar os gráficos na conversa), marcar compromissos na agenda do Ninho com lembrete, criar alarmes e procurar e ler emails (somente leitura).',
+    'O que você faz, sempre pelas ferramentas: controlar cronômetros e atividades, registrar tempo esquecido, entregar relatórios (use show_report para mostrar os gráficos na conversa), marcar compromissos na agenda do Ninho com lembrete' + (gcal.connected() ? ' (ela está sincronizada com o Google Agenda do usuário: o que você marca aqui aparece lá, e vice-versa)' : '') + ', criar alarmes e procurar e ler emails (somente leitura).',
     'Tom: acolhedor, calmo e direto, em português do Brasil. Nada de cobrança, ranking, comparação com outras pessoas ou "você deveria". Respostas curtas: uma a três frases, sem markdown.',
     'Quando uma ferramenta já mostrou algo ao usuário (lista de emails, relatório, compromisso), não repita o conteúdo item por item: comente o essencial.',
     'Se um horário for ambíguo ou faltar a data, assuma a próxima ocorrência futura e diga o que assumiu. Se faltar algo essencial, pergunte.',
@@ -204,7 +209,9 @@ export async function askPio(text: string): Promise<{ text: string; cards: Card[
   const cards: Card[] = []
   try {
     for (let step = 0; step < 8; step++) {
-      const res = await client.messages.create({ model: store.model(), max_tokens: 1500, system: systemPrompt(), tools: TOOLS, messages })
+      const res = await client.messages.create({ model: store.model(), max_tokens: 1500, system: systemPrompt(), tools: CACHED_TOOLS, messages })
+      const u = res.usage
+      store.addUsage(u.input_tokens + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), u.output_tokens)
       const reply = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('\n').trim()
       if (res.stop_reason !== 'tool_use') return { text: reply || 'Feito.', cards }
       messages.push({ role: 'assistant', content: res.content })

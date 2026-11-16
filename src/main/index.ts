@@ -4,6 +4,7 @@ import type { Card, Notice } from '../shared/types'
 import * as store from './store'
 import { askPio } from './agent'
 import { testMail } from './mail'
+import * as gcal from './gcal'
 
 // datas e horários dos campos seguem o formato brasileiro (dia/mês, 24h)
 app.commandLine.appendSwitch('lang', 'pt-BR')
@@ -126,6 +127,18 @@ function registerIpc() {
     return store.getState()
   })
   ipcMain.handle('testMail', () => testMail())
+  ipcMain.handle('google', async (_e, cmd: string) => {
+    try {
+      if (cmd === 'connect') return await gcal.connect()
+      if (cmd === 'disconnect') { gcal.disconnect(); return 'Conta Google desconectada. Os compromissos continuam no Ninho.' }
+      await gcal.syncNow()
+      return store.gcalStatus().error || 'Agenda sincronizada.'
+    } catch (e: any) {
+      return String(e?.message || e)
+    } finally {
+      push()
+    }
+  })
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -139,6 +152,8 @@ if (!app.requestSingleInstanceLock()) {
     createWindow()
     createTray()
     startScheduler()
+    gcal.setOnChange(push)
+    gcal.start()
     app.on('activate', showWindow)
   })
   app.on('before-quit', () => { quitting = true })

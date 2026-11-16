@@ -23,6 +23,8 @@ export function Agenda({ ctx }: { ctx: Ctx }) {
   const [aLabel, setALabel] = useState('')
   const [aDate, setADate] = useState(isoDate(now))
   const [aTime, setATime] = useState('')
+  const [syncing, setSyncing] = useState(false)
+  const g = st.settings.google
 
   const addEvent = async () => {
     const start = new Date(date + 'T' + time).getTime()
@@ -55,6 +57,19 @@ export function Agenda({ ctx }: { ctx: Ctx }) {
         <h1>Agenda</h1>
         <p className="muted">Compromissos e alarmes. O Ninho avisa na hora combinada — basta deixá-lo aberto ou na bandeja do sistema.</p>
       </header>
+
+      {g.connected ? (
+        <div className="row wrap small muted" role="status">
+          <span className="dot" style={{ background: g.error ? 'var(--danger)' : '#9cc5a1' }} />
+          <span className="grow">{g.error || 'Sincronizada com o Google Agenda' + (g.lastSync ? ' · última vez às ' + hm(g.lastSync) : '')}</span>
+          <button className="btn" disabled={syncing} onClick={async () => { setSyncing(true); ctx.say(await window.ninho.google('sync')); setSyncing(false) }}>{syncing ? 'Sincronizando…' : 'Sincronizar agora'}</button>
+        </div>
+      ) : (
+        <div className="row wrap small muted">
+          <span className="grow">Esta agenda está só no Ninho. Dá para sincronizar com o Google Agenda.</span>
+          <button className="btn" onClick={() => ctx.go('settings')}>Conectar Google</button>
+        </div>
+      )}
 
       <div className="week7" role="img" aria-label="Próximos 7 dias" style={{ gap: 10 }}>
         {week.map((d) => {
@@ -100,7 +115,7 @@ export function Agenda({ ctx }: { ctx: Ctx }) {
                     <b className="num" style={{ fontSize: 18, width: 60, flex: 'none' }}>{hm(e.start)}</b>
                     <span className="grow col" style={{ gap: 0 }}>
                       <b className="ellipsis">{e.title}</b>
-                      <span className="small muted">até {hm(e.end)} · {remindText(e.remindMin)}{e.notes ? ' · ' + e.notes : ''}</span>
+                      <span className="small muted ellipsis">até {hm(e.end)} · {remindText(e.remindMin)}{e.google ? ' · no Google Agenda' : ''}{e.notes ? ' · ' + e.notes : ''}</span>
                     </span>
                     <button className="btn danger icon" aria-label={'Excluir compromisso ' + e.title}
                       onClick={() => ctx.confirm({ title: 'Excluir compromisso?', body: e.title + ' — ' + dayLabel(e.start, now) + ' às ' + hm(e.start), yes: 'Excluir', no: 'Manter', onYes: () => ctx.act('deleteEvent', e.id) })}>

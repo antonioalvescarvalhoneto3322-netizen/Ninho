@@ -7,7 +7,7 @@ export type Session = { id: number; actId: string; start: number; end: number; m
 export type Timer = { actId: string; segStart: number | null; acc: number } | null
 export type CalEvent = {
   id: number; title: string; start: number; end: number; notes: string
-  remindMin: number | null; notified: boolean
+  remindMin: number | null; notified: boolean; google: boolean
 }
 export type Alarm = { id: number; label: string; at: number; fired: boolean }
 export type EmailItem = { uid: number; from: string; subject: string; date: number; unread: boolean }
@@ -33,6 +33,8 @@ export type Settings = {
   hasApiKey: boolean
   model: string
   mail: { host: string; port: number; user: string; hasPass: boolean }
+  google: { clientId: string; hasSecret: boolean; connected: boolean; lastSync: number; error: string }
+  usage: { month: string; input: number; output: number; requests: number }
 }
 export type AppState = {
   profile: Profile
@@ -52,6 +54,7 @@ export type NinhoApi = {
   act(name: string, payload?: unknown): Promise<AppState>
   ask(text: string): Promise<AppState>
   testMail(): Promise<string>
+  google(cmd: 'connect' | 'sync' | 'disconnect'): Promise<string>
   onState(cb: (s: AppState) => void): () => void
   onNotice(cb: (n: Notice) => void): () => void
 }

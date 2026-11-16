@@ -4,7 +4,7 @@ Aplicativo desktop de organização de rotina e controle de tempo, com o **Pio**
 
 - Atividades personalizadas (nome, emoji, cor) com cronômetro individual.
 - Relatórios por dia, semana e mês, com histórico completo.
-- Agenda de compromissos com lembretes e alarmes, com notificação do sistema.
+- Agenda de compromissos com lembretes e alarmes, com notificação do sistema e sincronização opcional com o Google Agenda.
 - Avatar em pixel art.
 - Pio: controla cronômetros, entrega relatórios na conversa, marca compromissos, cria alarmes e procura nos seus emails.
 
@@ -37,7 +37,33 @@ Abra **Ajustes** dentro do app.
 1. **Chave da API**: crie uma em console.anthropic.com e cole em "Agente Pio". O uso é cobrado na sua conta da API. O modelo pode ser trocado ali mesmo.
 2. **Email** (opcional): o Pio lê a caixa de entrada por IMAP, somente leitura. No Gmail, ative a verificação em duas etapas e crie uma "senha de app" em myaccount.google.com/apppasswords. Use essa senha, não a senha normal.
 
-A chave e a senha são cifradas pelo cofre do sistema operacional quando ele está disponível.
+3. **Google Agenda** (opcional): veja a seção abaixo.
+
+A chave e as senhas são cifradas pelo cofre do sistema operacional quando ele está disponível.
+
+### Quanto o Pio custa
+
+Cada mensagem ao Pio consome tokens da sua conta da API da Anthropic, cobrados por uso. Só o Pio consome: cronômetro, relatórios, agenda e alarmes pelos botões são locais e gratuitos. Em **Ajustes** há um contador de tokens do mês. Para gastar menos, escolha o modelo Haiku ali mesmo e use "Limpar conversa" de vez em quando, porque as últimas mensagens seguem junto a cada pergunta.
+
+## Sincronizar com o Google Agenda
+
+A sincronização é de mão dupla com a sua agenda principal: o que você marca no Ninho (pelos botões ou pelo Pio) aparece no Google, e o que está no Google aparece no Ninho. Ela roda ao abrir o app, a cada 5 minutos e logo depois de qualquer mudança.
+
+O Google exige credenciais próprias, criadas uma única vez:
+
+1. Abra console.cloud.google.com e crie um projeto.
+2. Em "APIs e serviços > Biblioteca", ative a **Google Calendar API**.
+3. Em "Tela de permissão OAuth", escolha o tipo "Externo", preencha o nome do app e adicione o seu email em **Usuários de teste**.
+4. Em "Credenciais > Criar credenciais > ID do cliente OAuth", escolha o tipo **App para computador**.
+5. Copie o **ID do cliente** e a **chave secreta** para Ajustes > Google Agenda e clique em "Conectar conta Google". O navegador abre para você autorizar.
+
+Detalhes que valem saber:
+
+- Enquanto o projeto estiver em modo "Teste" no Google, a autorização expira a cada 7 dias e o Ninho pede para conectar de novo. Publicar o app na tela de permissão remove esse limite.
+- O Ninho pede só a permissão de ler e editar compromissos (`calendar.events`).
+- São sincronizados os compromissos de ontem até 90 dias à frente.
+- Sem internet, as mudanças ficam guardadas e seguem na sincronização seguinte.
+- Desconectar mantém os compromissos no Ninho e não apaga nada no Google.
 
 ## O que pedir ao Pio
 
@@ -70,6 +96,7 @@ src/
     store.ts    banco SQLite e todas as ações
     agent.ts    o Pio: ferramentas e laço de conversa
     mail.ts     busca e leitura por IMAP
+    gcal.ts     sincronização com o Google Agenda
     index.ts    janela, bandeja, lembretes, canal com a interface
   preload/    ponte segura entre interface e processo principal
   renderer/   interface em React

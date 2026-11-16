@@ -16,6 +16,22 @@ export function Settings({ ctx }: { ctx: Ctx }) {
   const [pass, setPass] = useState('')
   const [test, setTest] = useState('')
   const [testing, setTesting] = useState(false)
+  const g = s.google
+  const [gId, setGId] = useState(g.clientId)
+  const [gSecret, setGSecret] = useState('')
+  const [gMsg, setGMsg] = useState('')
+  const [gBusy, setGBusy] = useState(false)
+  const nf = (n: number) => n.toLocaleString('pt-BR')
+  const google = async (cmd: 'connect' | 'sync' | 'disconnect') => {
+    setGBusy(true)
+    if (cmd === 'connect') {
+      await ctx.act('setSettings', { gClientId: gId, ...(gSecret ? { gClientSecret: gSecret } : {}) })
+      setGSecret('')
+      setGMsg('Abri o navegador. Entre na sua conta Google e autorize o Ninho…')
+    }
+    setGMsg(await window.ninho.google(cmd))
+    setGBusy(false)
+  }
 
   const saveKey = async () => { await ctx.act('setSettings', { apiKey }); setApiKey(''); ctx.say(apiKey.trim() ? 'Chave guardada.' : 'Chave removida.') }
   const saveMail = async () => {
@@ -52,6 +68,31 @@ export function Settings({ ctx }: { ctx: Ctx }) {
             {!MODELS.some(([v]) => v === s.model) && <option value={s.model}>{s.model}</option>}
           </select>
         </label>
+        <div className="inner col" style={{ gap: 4 }}>
+          <div className="label">Consumo do Pio neste mês</div>
+          <div className="num"><b>{nf(s.usage.input + s.usage.output)}</b> tokens em {nf(s.usage.requests)} {s.usage.requests === 1 ? 'chamada' : 'chamadas'} <span className="muted">· {nf(s.usage.input)} de entrada, {nf(s.usage.output)} de saída</span></div>
+          <div className="small muted">Só o Pio consome tokens; cronômetro, relatórios, agenda e alarmes pelos botões são gratuitos. Uma pergunta pode gerar mais de uma chamada. O valor cobrado aparece no console da Anthropic.</div>
+        </div>
+      </div>
+
+      <div className="card col">
+        <h2>Google Agenda</h2>
+        <p className="small muted">
+          Sincroniza a agenda do Ninho com a sua agenda principal do Google, nos dois sentidos. O Google exige que você crie as suas próprias
+          credenciais uma única vez: em console.cloud.google.com, crie um projeto, ative a “Google Calendar API”, configure a tela de consentimento
+          (adicione o seu email como usuário de teste) e crie um “ID do cliente OAuth” do tipo “App para computador”. O passo a passo está no README.
+        </p>
+        <div className="row wrap">
+          <label className="field" style={{ flex: '2 1 260px' }}><span className="label">ID do cliente</span><input value={gId} onChange={(e) => setGId(e.target.value)} placeholder="…apps.googleusercontent.com" autoComplete="off" disabled={g.connected} /></label>
+          <label className="field" style={{ flex: '1 1 200px' }}><span className="label">Chave secreta do cliente {g.hasSecret && <span style={{ color: '#c9e3cc' }}>· guardada</span>}</span>
+            <input type="password" value={gSecret} onChange={(e) => setGSecret(e.target.value)} placeholder={g.hasSecret ? '••••••••' : 'GOCSPX-…'} autoComplete="off" disabled={g.connected} /></label>
+        </div>
+        <div className="row wrap">
+          {!g.connected && <button className="btn primary" disabled={gBusy || !gId.trim() || (!gSecret && !g.hasSecret)} onClick={() => google('connect')}>Conectar conta Google</button>}
+          {g.connected && <button className="btn primary" disabled={gBusy} onClick={() => google('sync')}>Sincronizar agora</button>}
+          {g.connected && <button className="btn danger" disabled={gBusy} onClick={() => google('disconnect')}>Desconectar</button>}
+          <span className="small muted grow" role="status">{gMsg || (g.connected ? g.error || 'Conectada' + (g.lastSync ? ' · última sincronização ' + new Date(g.lastSync).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') : '')}</span>
+        </div>
       </div>
 
       <form className="card col" onSubmit={(e) => { e.preventDefault(); saveMail() }}>
