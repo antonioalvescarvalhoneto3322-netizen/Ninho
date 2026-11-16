@@ -40,7 +40,7 @@ O Pio roda pelo **Claude Code** instalado no seu computador, com o login da sua 
 
 Outros ajustes opcionais:
 
-- **Modelo**: Sonnet (padrão), Haiku ou Opus. Modelos menores gastam menos do limite do plano.
+- **Modelo**: Haiku (padrão, o que menos gasta), Sonnet ou Opus. Modelos menores gastam menos do limite do plano.
 - **Email**: o Pio lê a caixa de entrada por IMAP, somente leitura. No Gmail, ative a verificação em duas etapas e crie uma "senha de app" em myaccount.google.com/apppasswords. Use essa senha, não a senha normal.
 - **Google Agenda**: veja a seção abaixo.
 

@@ -53,7 +53,7 @@ export function secret(k: string): string {
   try { return s.enc ? safeStorage.decryptString(Buffer.from(s.data, 'base64')) : s.data } catch { return '' }
 }
 
-export const DEFAULT_MODEL = 'sonnet'
+export const DEFAULT_MODEL = 'haiku'
 export const claudePath = () => kv<string>('claudePath', '')
 export type MailConf = { host: string; port: number; user: string }
 export const mailConf = () => kv<MailConf>('mail', { host: 'imap.gmail.com', port: 993, user: '' })

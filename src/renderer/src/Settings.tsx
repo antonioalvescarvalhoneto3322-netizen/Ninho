@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { Ctx } from './ui'
 
 const MODELS: [string, string][] = [
-  ['sonnet', 'Sonnet — equilíbrio (recomendado)'],
-  ['haiku', 'Haiku — mais rápido, gasta menos do plano'],
+  ['haiku', 'Haiku — mais rápido, gasta menos do plano (padrão)'],
+  ['sonnet', 'Sonnet — equilíbrio'],
   ['opus', 'Opus — mais capaz, gasta mais do plano']
 ]
 
