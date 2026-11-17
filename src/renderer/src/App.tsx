@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Activity, AppState } from '../../shared/types'
-import { clock, timerMs } from '../../shared/time'
+import { clock, dayKey, fmt, itemMs, liveSegs, timerMs } from '../../shared/time'
 import { AvatarPix, Icon, type Confirm, type Ctx, type View } from './ui'
 import { Home } from './Home'
 import { ActivityView } from './ActivityView'
@@ -83,6 +83,12 @@ export function App() {
   const byId = Object.fromEntries(st.activities.map((a) => [a.id, a]))
   const tAct = st.timer ? byId[st.timer.actId] : null
   const startActivity = (a: Activity, itemId?: number) => {
+    // começar uma atividade que está na rotina de hoje conta o tempo para o item dela
+    if (itemId === undefined) {
+      const today = dayKey(Date.now())
+      const cur = st.timer && st.timer.actId === a.id ? st.routine.find((r) => r.id === st.timer!.itemId) : undefined
+      itemId = (cur ?? st.routine.find((r) => r.day === today && r.actId === a.id && !r.done))?.id
+    }
     if (st.timer && tAct && (tAct.id !== a.id || (st.timer.itemId ?? null) !== (itemId ?? null))) {
       setConfirm({
         title: 'Uma atividade por vez',
@@ -96,7 +102,33 @@ export function App() {
     say(a.emoji + ' ' + a.name + ' iniciada. No seu ritmo.')
   }
 
-  const ctx: Ctx = { st, now, busy, act, ask, go, say, confirm: setConfirm, editActivity: (a) => setForm({ a }), startActivity }
+  const finish = () => {
+    const t = st.timer
+    if (!t || !tAct) return
+    const item = t.itemId != null ? st.routine.find((r) => r.id === t.itemId && !r.done) : undefined
+    if (!item) {
+      const ms = timerMs(t, Date.now())
+      act('finishTimer')
+      say('Sessão guardada · ' + fmt(ms) + ' em ' + tAct.name)
+      return
+    }
+    setConfirm({
+      title: 'Pausar ou concluir?',
+      body: tAct.emoji + ' ' + tAct.name + ' está na sua rotina de hoje. Se pausar, o tempo fica congelado e continua de onde parou quando você voltar. Se concluir, ela é marcada como feita.',
+      yes: 'Concluir', no: 'Voltar', alt: 'Pausar',
+      onAlt: () => {
+        act('finishTimer')
+        say(tAct.name + ' pausada em ' + clock(itemMs(liveSegs(st.sessions, st.timer, Date.now()), item.id)) + '.')
+      },
+      onYes: async () => {
+        await act('finishTimer')
+        await act('setRoutineDone', { id: item.id, done: true })
+        say(tAct.emoji + ' ' + tAct.name + ' concluída. Bom trabalho.')
+      }
+    })
+  }
+
+  const ctx: Ctx = { st, now, busy, act, ask, go, say, confirm: setConfirm, editActivity: (a) => setForm({ a }), startActivity, finish }
   const onboard = !st.profile.onboarded
   const sel = selId && byId[selId] && !byId[selId].archived ? byId[selId] : null
   const cur: View = onboard ? 'avatar' : view === 'activity' && !sel ? 'home' : view
@@ -129,7 +161,7 @@ export function App() {
               <span className={'dot' + (st.timer.segStart ? ' on' : '')} style={{ background: tAct.color }} />
               <span aria-hidden="true" style={{ fontSize: 22 }}>{tAct.emoji}</span>
               <b className="grow">{tAct.name} <span className="muted" style={{ fontWeight: 400 }}>· {st.timer.segStart ? 'em andamento' : 'pausado'}</span></b>
-              <span className="pixel-font num" style={{ fontSize: 22 }}>{clock(timerMs(st.timer, now))}</span>
+              <span className="pixel-font num" style={{ fontSize: 22 }}>{clock(st.timer.itemId != null ? itemMs(liveSegs(st.sessions, st.timer, now), st.timer.itemId) : timerMs(st.timer, now))}</span>
               <button className="btn" onClick={() => go('activity', tAct.id)}>Abrir</button>
             </div>
           )}
@@ -152,6 +184,7 @@ export function App() {
             <p style={{ color: '#c3c1d4' }}>{confirm.body}</p>
             <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setConfirm(null)}>{confirm.no}</button>
+              {confirm.alt && <button className="btn soft" onClick={() => { const c = confirm; setConfirm(null); c.onAlt?.() }}>{confirm.alt}</button>}
               <button className="btn primary" autoFocus onClick={() => { const c = confirm; setConfirm(null); c.onYes() }}>{confirm.yes}</button>
             </div>
           </div>

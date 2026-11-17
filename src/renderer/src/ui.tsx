@@ -5,7 +5,7 @@ import { avatarPixels, birdPixels, type Px } from '../../shared/pixel'
 declare global { interface Window { ninho: NinhoApi } }
 
 export type View = 'home' | 'routine' | 'activity' | 'reports' | 'agenda' | 'pio' | 'avatar' | 'settings'
-export type Confirm = { title: string; body: string; yes: string; no: string; onYes: () => void }
+export type Confirm = { title: string; body: string; yes: string; no: string; onYes: () => void; alt?: string; onAlt?: () => void }
 export type Ctx = {
   st: AppState
   now: number
@@ -17,6 +17,8 @@ export type Ctx = {
   confirm: (c: Confirm) => void
   editActivity: (a: Activity | null) => void
   startActivity: (a: Activity, itemId?: number) => void
+  /** Encerra o cronômetro. Se ele for de um item da rotina, pergunta antes: pausar ou concluir. */
+  finish: () => void
 }
 
 function Pixels({ px, w, h, size, bg, label, radius = 0 }: { px: Px[]; w: number; h: number; size: number; bg?: string; label?: string; radius?: number }) {

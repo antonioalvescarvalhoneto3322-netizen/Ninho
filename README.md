@@ -3,7 +3,7 @@
 Aplicativo desktop de organização de rotina e controle de tempo, com o **Pio**, um agente de IA que opera o app por você.
 
 - Atividades personalizadas (nome, emoji, cor) com cronômetro individual.
-- Rotina do dia: prepare os itens (atividade, horário, tempo planejado), dê o start em cada um e acompanhe o feito contra o planejado. Há uma rotina padrão reaproveitável.
+- Rotina do dia: coloque as atividades (com horário opcional) e dê o start em cada uma. Ao encerrar, o app pergunta se é pausa (o tempo fica congelado e continua de onde parou) ou conclusão (a atividade fica marcada como feita). Há uma rotina padrão reaproveitável.
 - Relatórios por dia, semana e mês, com histórico completo.
 - Agenda de compromissos com lembretes e alarmes, com notificação do sistema e sincronização opcional com o Google Agenda.
 - Avatar em pixel art.

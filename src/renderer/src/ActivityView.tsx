@@ -1,5 +1,5 @@
 import type { Activity } from '../../shared/types'
-import { addDays, clock, dayStart, fmt, hm, liveSegs, timerMs, totals, weekStart } from '../../shared/time'
+import { addDays, clock, dayStart, fmt, hm, itemMs, liveSegs, timerMs, totals, weekStart } from '../../shared/time'
 import { EmojiBubble, Icon, type Ctx } from './ui'
 
 export function ActivityView({ ctx, a }: { ctx: Ctx; a: Activity }) {
@@ -12,11 +12,6 @@ export function ActivityView({ ctx, a }: { ctx: Ctx; a: Activity }) {
   const other = !on && st.timer ? st.activities.find((x) => x.id === st.timer!.actId) : null
   const recs = segs.filter((s) => s.actId === a.id && s.end > t0 && s.start < t1).slice(-6).reverse()
 
-  const finish = () => {
-    const ms = timerMs(st.timer, now)
-    ctx.act('finishTimer')
-    ctx.say('Sessão guardada · ' + fmt(ms) + ' em ' + a.name)
-  }
 
   return (
     <section className="col fade" style={{ gap: 20 }}>
@@ -31,12 +26,12 @@ export function ActivityView({ ctx, a }: { ctx: Ctx; a: Activity }) {
           <span className={'dot' + (running ? ' on' : '')} style={{ background: a.color }} />
           {running ? 'Em andamento' : paused ? 'Pausado' : 'Pronto quando você estiver'}
         </div>
-        <div className="clock" role="timer">{clock(on ? timerMs(st.timer, now) : 0)}</div>
+        <div className="clock" role="timer">{clock(on ? (st.timer!.itemId != null ? itemMs(segs, st.timer!.itemId) : timerMs(st.timer, now)) : 0)}</div>
         <div className="row wrap" style={{ justifyContent: 'center' }}>
           {!on && <button className="btn primary lg" style={{ minWidth: 180 }} onClick={() => ctx.startActivity(a)}>Iniciar</button>}
           {running && <button className="btn soft lg" onClick={() => ctx.act('pauseTimer')}>Pausar</button>}
           {paused && <button className="btn primary lg" onClick={() => ctx.act('resumeTimer')}>Retomar</button>}
-          {on && <button className="btn lg" onClick={finish}>Finalizar</button>}
+          {on && <button className="btn lg" onClick={ctx.finish}>Finalizar</button>}
         </div>
         <p className="small muted" style={{ maxWidth: 440 }}>
           {on ? 'Pode navegar à vontade ou fechar a janela: o tempo continua guardado.'
