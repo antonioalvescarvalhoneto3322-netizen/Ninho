@@ -48,6 +48,17 @@ jobs:
           else
             gh release create "$tag" release/Ninho-Setup.exe --repo "$TARGET_REPO" \
               --title "Ninho $version" \
-              --notes "Baixe o Ninho-Setup.exe e abra para instalar. Se o Windows mostrar um aviso, clique em Mais informações e depois em Executar assim mesmo."
+              --notes "Baixe o Ninho-Setup.exe e abra para instalar. Se o Windows mostrar um aviso, clique em Mais informações e depois em Executar assim mesmo. Passo a passo: https://github.com/$TARGET_REPO#readme"
+          fi
+          # mantém o passo a passo de instalação atualizado na página pública
+          if [ "$TARGET_REPO" != "$GITHUB_REPOSITORY" ]; then
+            local_sha=$(git hash-object download/README.md)
+            remote_sha=$(gh api "repos/$TARGET_REPO/contents/README.md" --jq .sha 2>/dev/null || true)
+            if [ "$local_sha" != "$remote_sha" ]; then
+              args=(-X PUT "repos/$TARGET_REPO/contents/README.md" -f message="Atualiza as instruções de instalação" -f content="$(base64 -w0 download/README.md)")
+              [ -n "$remote_sha" ] && args+=(-f sha="$remote_sha")
+              gh api "${args[@]}" > /dev/null
+              echo "README atualizado em $TARGET_REPO"
+            fi
           fi
           echo "Link: https://github.com/$TARGET_REPO/releases/latest/download/Ninho-Setup.exe"

@@ -11,7 +11,21 @@ Aplicativo desktop de organização de rotina e controle de tempo, com o **Pio**
 
 Tudo fica guardado em um banco SQLite local, na pasta de dados do usuário. Nada vai para servidor próprio; só as conversas com o Pio passam pela Anthropic, através do Claude Code.
 
-## Rodar
+## Instalar (para quem só quer usar)
+
+Baixe o instalador do Windows e abra:
+
+https://github.com/antonioalvescarvalho3322-max/ninho-download/releases/latest/download/Ninho-Setup.exe
+
+O passo a passo completo, com o aviso do Windows e o primeiro uso, está em `download/README.md`, que também aparece na página pública github.com/antonioalvescarvalho3322-max/ninho-download.
+
+### Como o link é atualizado
+
+A cada envio para o branch, o GitHub Actions (`.github/workflows/instalador.yml`) gera o instalador do Windows, roda a checagem de tipos e os testes, e publica o `Ninho-Setup.exe` no repositório público `ninho-download`, junto com o README de instalação. O código continua privado. Para isso, o repositório precisa do segredo `DOWNLOAD_TOKEN`: uma chave de acesso do GitHub com permissão de escrita em Contents apenas no `ninho-download`. Quando a chave vencer, gere outra e atualize o segredo.
+
+Para publicar uma versão nova com outro número, mude `version` no `package.json`.
+
+## Rodar a partir do código
 
 Requer Node.js 22 ou mais novo.
 
