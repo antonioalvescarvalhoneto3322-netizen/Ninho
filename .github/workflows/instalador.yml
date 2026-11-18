@@ -1,0 +1,48 @@
+name: Instalador do Windows
+
+# A cada envio para o branch, gera o instalador do Windows e o publica na página de versões.
+# O link .../releases/latest/download/Ninho-Setup.exe sempre aponta para a versão mais nova.
+on:
+  push:
+    branches: [main, claude/loving-gauss-nv7tsm]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instalador
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx electron-builder --win --publish never
+
+      - name: Publicar na página de versões
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" release/Ninho-Setup.exe --clobber
+          else
+            gh release create "$tag" release/Ninho-Setup.exe \
+              --title "Ninho $version" \
+              --notes "Baixe o Ninho-Setup.exe e abra para instalar. Se o Windows mostrar um aviso, clique em Mais informações e depois em Executar assim mesmo." \
+              --target "$GITHUB_SHA"
+          fi
