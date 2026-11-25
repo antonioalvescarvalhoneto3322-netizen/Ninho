@@ -15,13 +15,16 @@ Tudo fica guardado em um banco SQLite local, na pasta de dados do usuário. Nada
 
 Baixe o instalador do Windows e abra:
 
-https://github.com/antonioalvescarvalho3322-max/ninho-download/releases/latest/download/Ninho-Setup.exe
+https://github.com/antonioalvescarvalhoneto3322-netizen/ninho-download/releases/latest/download/Ninho-Setup.exe
 
-O passo a passo completo, com o aviso do Windows e o primeiro uso, está em `download/README.md`, que também aparece na página pública github.com/antonioalvescarvalho3322-max/ninho-download.
+O passo a passo completo, com o aviso do Windows e o primeiro uso, está em `download/README.md`, que também aparece na página pública do repositório de downloads.
 
 ### Como o link é atualizado
 
-A cada envio para o branch, o GitHub Actions (`.github/workflows/instalador.yml`) gera o instalador do Windows, roda a checagem de tipos e os testes, e publica o `Ninho-Setup.exe` no repositório público `ninho-download`, junto com o README de instalação. O código continua privado. Para isso, o repositório precisa do segredo `DOWNLOAD_TOKEN`: uma chave de acesso do GitHub com permissão de escrita em Contents apenas no `ninho-download`. Quando a chave vencer, gere outra e atualize o segredo.
+A cada envio para o branch `main`, o GitHub Actions (`.github/workflows/instalador.yml`) gera o instalador do Windows, roda a checagem de tipos e os testes, e publica o `Ninho-Setup.exe` junto com o README de instalação.
+
+- **Com o segredo `DOWNLOAD_TOKEN`**: publica no repositório público `ninho-download` da mesma conta (ou no indicado pela variável `DOWNLOAD_REPO`), e o código continua privado. O segredo é uma chave de acesso do GitHub com permissão de escrita em Contents apenas no repositório de downloads. Quando ela vencer, gere outra e atualize o segredo.
+- **Sem o segredo**: publica na página de versões deste próprio repositório. Se ele for privado, o link só funciona para quem tem acesso.
 
 Para publicar uma versão nova com outro número, mude `version` no `package.json`.
 

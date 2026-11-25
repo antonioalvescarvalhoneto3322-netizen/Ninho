@@ -4,7 +4,7 @@ Organização de rotina e controle de tempo, com um visual escuro e tranquilo. V
 
 ## Baixar
 
-**[Baixar o Ninho para Windows](https://github.com/antonioalvescarvalho3322-max/ninho-download/releases/latest/download/Ninho-Setup.exe)**
+**[Baixar o Ninho para Windows](https://github.com/{{REPO}}/releases/latest/download/Ninho-Setup.exe)**
 
 Funciona no Windows 10 e no Windows 11, de 64 bits. Ainda não há versão para Mac ou Linux.
 

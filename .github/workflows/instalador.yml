@@ -2,10 +2,11 @@ name: Instalador do Windows
 
 # A cada envio para o branch, gera o instalador do Windows e o publica na página de versões.
 # O link .../releases/latest/download/Ninho-Setup.exe sempre aponta para a versão mais nova.
-# Link público: https://github.com/antonioalvescarvalho3322-max/ninho-download/releases/latest/download/Ninho-Setup.exe
+# Com o segredo DOWNLOAD_TOKEN, publica no repositório público <dono>/ninho-download
+# (ou no definido na variável DOWNLOAD_REPO); sem ele, publica neste mesmo repositório.
 on:
   push:
-    branches: [main, claude/loving-gauss-nv7tsm]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -38,7 +39,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.DOWNLOAD_TOKEN || github.token }}
-          TARGET_REPO: ${{ secrets.DOWNLOAD_TOKEN && 'antonioalvescarvalho3322-max/ninho-download' || github.repository }}
+          TARGET_REPO: ${{ secrets.DOWNLOAD_TOKEN && (vars.DOWNLOAD_REPO || format('{0}/ninho-download', github.repository_owner)) || github.repository }}
         run: |
           version=$(node -p "require('./package.json').version")
           tag="v$version"
@@ -52,10 +53,11 @@ jobs:
           fi
           # mantém o passo a passo de instalação atualizado na página pública
           if [ "$TARGET_REPO" != "$GITHUB_REPOSITORY" ]; then
-            local_sha=$(git hash-object download/README.md)
+            sed "s#{{REPO}}#$TARGET_REPO#g" download/README.md > "$RUNNER_TEMP/README.md"
+            local_sha=$(git hash-object "$RUNNER_TEMP/README.md")
             remote_sha=$(gh api "repos/$TARGET_REPO/contents/README.md" --jq .sha 2>/dev/null || true)
             if [ "$local_sha" != "$remote_sha" ]; then
-              args=(-X PUT "repos/$TARGET_REPO/contents/README.md" -f message="Atualiza as instruções de instalação" -f content="$(base64 -w0 download/README.md)")
+              args=(-X PUT "repos/$TARGET_REPO/contents/README.md" -f message="Atualiza as instruções de instalação" -f content="$(base64 -w0 "$RUNNER_TEMP/README.md")")
               [ -n "$remote_sha" ] && args+=(-f sha="$remote_sha")
               gh api "${args[@]}" > /dev/null
               echo "README atualizado em $TARGET_REPO"
